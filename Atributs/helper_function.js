@@ -105,12 +105,27 @@ const html = (strs, ...vals) =>
 //map
 
 //helper functions
+function kenaPajak(harga, statusPajak, persenPajak = 0) {
+	const persen = persenPajak || 0;
+	if (statusPajak === 1) {
+		return harga * (1 + persen / 100);
+	}
+	return harga;
+}
+
+function hitungPotonganTingkat(harga, qty, promo, statusPajak, persenPajak) {
+	if (statusPajak === 1) {
+		return (harga * qty - promo) * (1 + persenPajak / 100);
+	}
+	return harga * qty - promo;
+}
+
 const idInfo = [];
 async function notifikasiPenjualan() {
 	const info = await getDt("get_notif_penjualan");
+	if (kosong(info)) return;
 	if (idInfo.includes(info.id)) return;
 	idInfo.push(info.id);
-	if (kosong(info)) return;
 	const j = makeParent("dropdown-overlay");
 	j.style.background = primary;
 	j.style.right = "20px";
@@ -119,9 +134,12 @@ async function notifikasiPenjualan() {
 	j.style.display = "flex";
 	j.style.flexDirection = "column";
 	document.body.appendChild(j);
+	const badge = makeLabel("x", "badge", j);
+	badge.style.top = "5px";
+	badge.style.right = "5px";
+	badge.onclick = () => { j.style.display = "none"; }
 	const label = makeLabel(info.pesan, "biasa", j);
 	label.style.color = "white";
-	label.style.fontFamily = "monospace";
 	setTimeout(() => { document.querySelectorAll(".dropdown-overlay").forEach(item => { item.style.display = "none"; })}, 10000);
 }
 
@@ -242,11 +260,10 @@ async function getDt(endpoint) {
 			const data = await response.json();
 			return data;
 		} else {
-			await modalShow(gagal, `Terjadi kesalahan: ${response.status}`);
 			return null;
 		}
 	} catch (e) {
-		await modalShow(error, e);
+		if (endpoint.toLowerCase() !== "get_notif_penjualan") await modalShow(error, e);
 		return null
 	}
 }

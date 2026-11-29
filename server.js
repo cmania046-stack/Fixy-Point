@@ -23,10 +23,8 @@ const listTanggal = [
 const listWaktu = ["H:m:s", "H/m/s", "H.m.s", "H:m", "H/m", "H.m"];
 
 const allowedMethods = [
-	"cairkan_gaji",
+	"pembagian_dividen",
 	"hapus_serbaguna_kedua",
-	"tambah_data_gaji",
-	"tambah_karyawan",
 	"hapus_saham",
 	"perbarui_persentase",
 	"tarik_profit",
@@ -120,7 +118,7 @@ const allowedMethods = [
 ];
 
 const existedTable = [
-	"riwayat_penarikan_gaji", "riwayat_pencatatan_gaji", "data_karyawan", "riwayat_profit", "persentase", "riwayat_saldo", "data_saham", "investor", "vouchers_data", "ketentuan_voucher", "stok_flow", "users", "vipayment", "info_admin", "pin", "keuangan_lengkap", "aset_lain", "kewajiban", "Pengeluaran", "profil", "produk", "riwayat_utama", "margin", "produk_diskon", "keuangan", "operator",
+	"riwayat_profit", "persentase", "riwayat_saldo", "data_saham", "investor", "vouchers_data", "ketentuan_voucher", "stok_flow", "users", "vipayment", "info_admin", "pin", "keuangan_lengkap", "aset_lain", "kewajiban", "Pengeluaran", "profil", "produk", "riwayat_utama", "margin", "produk_diskon", "keuangan", "operator",
 	"device", "customer", "supplier", "pajak", "riwayat_pajak", "riwayat_penjualan_campuran",
 	"media_bayar", "cadangan_keranjang", "hak_akses", "status_qr", "riwayat_login", "shift",
 	"produk_tingkat", "tingkat_a", "tingkat_b", "validasi_owner", "pengaturan_nota", "riwayat_retur",
@@ -294,23 +292,10 @@ class Database {
 		await cl.query("BEGIN");
 		try {
 			await this.createTable(cl, "investor", "id_investor TEXT, nama TEXT, alamat TEXT, kontak TEXT, email TEXT, status TEXT, tanggal_gabung TEXT, catatan TEXT, informasi_rekening TEXT");
-			await this.createTable(cl, "data_saham", "id_investor TEXT, nama TEXT, saldo REAL, profit REAL, tanggal_update TEXT, keterangan TEXT");
-			await this.createTable(cl, "riwayat_saldo", "id_investor TEXT, tanggal TEXT, saldo_lama REAL, saldo_baru REAL, profit_lama REAL, profit_baru REAL, keterangan TEXT");
-			await this.createTable(cl, "persentase", "persen REAL");
-			await this.createTable(cl, "riwayat_profit", "id_profit TEXT, nilai REAL, tanggal TEXT, data_pembagian TEXT, potongan_proporsional REAL");
-			await this.createTable(cl, "data_karyawan",
-				`inisial_code TEXT, nama TEXT, status TEXT,
-				tanggal_mulai TEXT, gaji_pokok REAL, info_tunjangan TEXT,
-				info_potongan TEXT, info_rekening TEXT, info_pembayaran TEXT`
-			);
-			await this.createTable(cl, "riwayat_pencatatan_gaji", `
-					id_riwayat TEXT, tanggal TEXT, data TEXT, status TEXT
-				`
-			);
-			await this.createTable(cl, "riwayat_penarikan_gaji", `
-					id_riwayat TEXT, tanggal TEXT, data TEXT, status TEXT
-				`
-			);
+			await this.createTable(cl, "data_saham", "id_investor TEXT, nama TEXT, saldo DOUBLE PRECISION, profit DOUBLE PRECISION, tanggal_update TEXT, keterangan TEXT");
+			await this.createTable(cl, "riwayat_saldo", "id_investor TEXT, tanggal TEXT, saldo_lama DOUBLE PRECISION, saldo_baru DOUBLE PRECISION, profit_lama DOUBLE PRECISION, profit_baru DOUBLE PRECISION, keterangan TEXT");
+			await this.createTable(cl, "persentase", "persen DOUBLE PRECISION");
+			await this.createTable(cl, "riwayat_profit", "id_profit TEXT, nilai DOUBLE PRECISION, tanggal TEXT, data_pembagian TEXT, potongan_proporsional DOUBLE PRECISION");
 			await cl.query("COMMIT");
 		} catch (err) {
 			await cl.query("ROLLBACK");
@@ -769,7 +754,7 @@ function periksaToken(token) {
 	return !!token && tokenSet.has(hashToken(token));
 }
 
-const publik = ["/transaksi", "/post_data/periksa_login_web", "/post_data/periksa_admin", "/make_id_device", "/ketentuan_layanan", "/post_data/periksa_email_web", "/post_data/periksa_jawaban", "/post_data/perbarui_password", "/periksa_pembayaran_gaji"];
+const publik = ["/get_notif_penjualan", "/transaksi", "/post_data/periksa_login_web", "/post_data/periksa_admin", "/make_id_device", "/ketentuan_layanan", "/post_data/periksa_email_web", "/post_data/periksa_jawaban", "/post_data/perbarui_password"];
 app.use((req, res, next) => {
 	if (publik.includes(req.path) ||
 		req.path === "/" ||
@@ -2277,102 +2262,94 @@ async function bulkInsert(cl, tabel, rows) {
 	await cl.query(sql, params);
 }
 
-app.post("/periksa_pembayaran_gaji", async (req, res) => {
-	try {
-		const for_return = [];
-		const { rows: data } = await poolInvest.query("SELECT * FROM data_karyawan");
-		for (const d of data) {
-			const infoPembayaran = d.info_pembayaran ? JSON.parse(d.info_pembayaran) : {};
-			const lastPay = infoPembayaran.pembayaran_terakhir ?? d.tanggal_mulai;
-			const tglLast = new Date(lastPay);
-			const lastMonth = tglLast.getMonth() + 1;
-			let bulanJatuhTempo = lastMonth + 1;
-			let tahun = tglLast.getFullYear();
-			if (lastMonth === 12) {
-				bulanJatuhTempo = 1;
-				tahun += 1;
-			}
-			
-			const lastDay = new Date(tahun, bulanJatuhTempo, 0).getDate();
-			const hari = Math.min(new Date(d.tanggal_mulai).getDate(), lastDay);
-			const tanggalJatuhTempo = `${tahun}-${bulanJatuhTempo}-${hari}`;
-			const sekarang = new Date();
-			if (sekarang >= new Date(tanggalJatuhTempo)) {
-				for_return.push(d);
-			}
-		}
-		console.log(for_return);
-		res.json(for_return);
-	} catch (err) {
-		console.error(err);
-		res.json([]);
-	}
-});
-
 class PostData {
 	constructor(data, req) {
 		this.data = data;
 		this.req = req;
 	}
 	
-	async cairkan_gaji() {
+	async pembagian_dividen() {
 		const d = this.data;
+		const laba = d.laba ?? 0;
+		const periode = d.prd ?? "";
 		const client = await poolInvest.connect();
-		const cl = await pool.connect();
+		const now = await nowStr();
 		try {
-			for (const i of [client, cl]) await i.query("BEGIN");
-			const infoBayar = d.info_pembayaran ?? {};
-			infoBayar["gaji_dicairkan"] = (infoBayar.gaji_dicairkan ?? 0) + (d.nilai ?? 0);
-			infoBayar["gaji_terkumpul"] = (infoBayar.gaji_terkumpul ?? 0) - (d.nilai ?? 0);
-			const now = new Date();
-			infoBayar["pencairan_terakhir"] = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
-			const idRiwayat = crypto.randomUUID().slice(0,10).replaceAll("-","").toUpperCase();
+			await client.query("BEGIN");
+			const { rows: dataSaham } = await client.query("SELECT * FROM data_saham");
+			if (kosong(dataSaham)) {
+				await client.query("ROLLBACK");
+				return [{
+					stat: "Gagal",
+					pesan: "Investor tidak tersedia. Pembagian dividen tidak bisa dilakukan"
+				}, 400];
+			}
+			const { rows: [persen] } = await client.query("SELECT persen FROM persentase");
+			const pr = persen?.persen ?? 0;
 			
+			const totalSaldo = dataSaham.reduce((sum, b) => sum + b.saldo, 0);
+			if (!totalSaldo) {
+				await client.query("ROLLBACK");
+				return [{
+					stat: "Gagal",
+					pesan: "Saldo tidak tersedia"
+				}, 400];
+			}
+			const dataPembagian = [];
+			for (const item of dataSaham) {
+				const p = (item.saldo ?? 0) / totalSaldo * 100;
+				const hasil = p / 100 * laba;	
+				const potongan = pr / 100 * hasil;
+				const hasilAkhir = hasil - potongan;
+				dataPembagian.push({
+					id: item.id_investor,
+					nama: item.nama,
+					dividen: Math.round(hasil),
+					potongan: Math.round(potongan),
+					hasil_akhir: Math.round(hasil) - Math.round(potongan),
+					saldo_lama: item.saldo,
+					saldo_baru: Math.round(item.saldo + potongan),
+					profit_lama: item.profit,
+					profit_baru: Math.round(item.profit + hasilAkhir)
+				});
+			}
+			for (const item of dataPembagian) {
+				await client.query(`
+					INSERT INTO riwayat_saldo (
+						id_investor, tanggal, saldo_lama,
+						saldo_baru, profit_lama, profit_baru,
+						keterangan
+					) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [
+						item.id, now, item.saldo_lama,
+						item.saldo_baru, item.profit_lama, item.profit_baru,
+						`Pembagian dividen tanggal ${now}`
+					]
+				);
+				await client.query(`
+					UPDATE data_saham SET saldo = $1, profit = $2,
+					tanggal_update = $3, keterangan = $4 WHERE id_investor = $5`, [
+						item.saldo_baru, item.profit_baru, now, "Dividen", item.id
+					]
+				);
+			}
 			await client.query(`
-				UPDATE data_karyawan SET
-				info_pembayaran = $1 WHERE inisial_code = $2`, [
-					JSON.stringify(infoBayar), d.id ?? ""
+				INSERT INTO riwayat_profit (
+					id_profit, nilai, tanggal, data_pembagian, potongan_proporsional
+				) VALUES ($1, $2, $3, $4, $5)`, [
+					crypto.randomUUID().slice(0,20).replaceAll("-","").toUpperCase(),
+					laba, now, JSON.stringify({periode, data: dataPembagian}),
+					dataPembagian.reduce((sum, b) => sum + b.potongan, 0)
 				]
 			);
-			await cl.query(`
-				INSERT INTO Pengeluaran (
-					waktu, nama, jumlah, satuan_jumlah, harga, total,
-					kategori, keterangan, operator, sumber
-				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, [
-					await nowStr(), `Bayar gaji ${d.nama}`, 1, "",
-					0, d.nilai ?? 0, "Gaji", "Lunas", d.operator ?? "", d.sumber ?? ""
-				]
-			);
-			await cl.query(`INSERT INTO keuangan_lengkap (
-				tanggal, jenis, keterangan, kas,
-				persediaan, aset_lain, pendapatan, hpp,
-				beban, referensi
-			) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, [
-				await nowStr(),
-				"Pengurangan saldo",
-				"Pengurangan saldo kas untuk pembayaran gaji",
-				-(d.nilai ?? 0),
-				0, 0, 0, 0, d.nilai ?? 0, idRiwayat
-			]);
-			
-			await client.query(`
-				INSERT INTO riwayat_penarikan_gaji (id_riwayat, tanggal, data, status)
-				VALUES ($1, $2, $3, $4)`, [
-					idRiwayat, await nowStr(), JSON.stringify(d), "Selesai"
-				]
-			);
-			
-			for (const i of [client, cl]) await i.query("COMMIT");
-			const keuangan = openJson(fileKeuangan, {});
-			keuangan.saldo = (keuangan.saldo ?? 0) - (d.nilai ?? 0);
-			keuangan.beban = (keuangan.beban ?? 0) + (d.nilai ?? 0);
-			simpanSemua(fileKeuangan, keuangan);
+			await client.query("COMMIT");
 			return [{
 				stat: "Berhasil",
-				pesan: `Pencairan gaji ${d.nama} senilai ${d.nilai} berhasil`
+				pesan: "Pembagian dividen selesai"
 			}, 200];
-		} catch (err) { for (const i of [client, cl]) await i.query("ROLLBACK"); return errorReturn(err); }
-		finally { for (const i of [client, cl]) i.release(); }
+		} catch (e) {
+			await client.query("ROLLBACK");
+			return errorReturn(e);
+		} finally { client.release(); }
 	}
 	
 	async hapus_serbaguna_kedua() {
@@ -2395,81 +2372,6 @@ class PostData {
 			}, 200];			
 		} catch (e) { await client.query("ROLLBACK"); return errorReturn(e); }
 		finally { client.release(); }
-	}
-	
-	async tambah_data_gaji() {
-		const d = this.data;
-		const client = await poolInvest.connect();
-		try {
-			const gajiPokok = d.gaji_pokok ?? 0;
-			const tunjangan = JSON.parse(d.info_tunjangan);
-			const potongan = JSON.parse(d.info_potongan);
-			const totalTunjangan = Object.values(tunjangan).reduce((sum, b) => sum + b, 0);
-			const totalPotongan = Object.values(potongan).reduce((sum, b) => sum + b, 0);
-			const gajiBersih = gajiPokok + totalTunjangan - totalPotongan;
-			const infoPembayaran = JSON.parse(d.info_pembayaran);
-			infoPembayaran["gaji_terkumpul"] = (infoPembayaran["gaji_terkumpul"] ?? 0) + gajiBersih;
-			
-			const lastPay = new Date(infoPembayaran.pembayaran_terakhir ?? d.tanggal_mulai);
-			const now = new Date();
-			const stringWaktu = `${now.getFullYear()}-${now.getMonth() + 1}-${lastPay.getDate()}`;
-			
-			infoPembayaran.pembayaran_terakhir = stringWaktu;
-			
-			await client.query("BEGIN");
-			await client.query(`
-				UPDATE data_karyawan SET
-				info_pembayaran = $1 WHERE inisial_code = $2`, [
-					JSON.stringify(infoPembayaran), d.inisial_code ?? ""
-				]
-			);
-			await client.query(`
-				INSERT INTO riwayat_pencatatan_gaji (
-					id_riwayat, tanggal, data, status
-				) VALUES ($1, $2, $3, $4)`, [
-					crypto.randomUUID().slice(0,10).replaceAll("-","").toUpperCase(),
-					await nowStr(), JSON.stringify(d), "collected"
-				]
-			);
-			await client.query("COMMIT");
-			await buatSlipGaji(d, `Slip gaji ${d.nama ?? "-"} ${stringWaktu.replaceAll("-","")}.pdf`, gajiBersih);
-			return [{
-				stat: "Berhasil",
-				pesan: "Data berhasil ditambahkan. Riwayat telah dicatat"
-			}, 200];
-		} catch (err) {
-			await client.query("ROLLBACK");
-			return errorReturn(err);
-		} finally { client.release(); }
-	}
-	
-	async tambah_karyawan() {
-		const d = this.data;
-		if (kosong(d.nama) ||
-			kosong(d.start) ||
-			kosong(d.gaji)
-		) return [{
-			stat: "Gagal",
-			pesan: "Nama, tanggal mulai, dan gaji harus diisi"
-		}, 400];
-		try {
-			await poolInvest.query(`
-				INSERT INTO data_karyawan (
-					inisial_code, nama, status,
-					tanggal_mulai, gaji_pokok,
-					info_tunjangan, info_potongan, info_rekening, info_pembayaran
-				) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, [
-					d.inisial_code ?? "", d.nama ?? "", d.status ?? "",
-					d.start ?? "", d.gaji ?? 0,
-					JSON.stringify(d.info_tunjangan ?? {}), JSON.stringify(d.info_potongan ?? {}),
-					JSON.stringify(d.info_rekening ?? {}), JSON.stringify({})
-				]
-			);
-			return [{
-				stat: "Berhasil",
-				pesan: `Data karyawan ${d.nama ?? ""} telah disimpan`
-			}, 200];	
-		} catch (e) { return errorReturn(e); }
 	}
 	
 	async hapus_saham() {
@@ -5036,65 +4938,6 @@ app.post("/post_data/:func", async (req,res) => {
 });
 
 //API END
-
-function buatSlipGaji(data, filename, gajiBersih) {
-	const content = [
-		{ text: "SLIP GAJI", style: "header" },
-		{ text: "\n" }
-	];
-	const ip = JSON.parse(data.info_pembayaran);
-	content.push(
-		{ text: `Tanggal: ${ip.pembayaran_terakhir}`, style: "judul" }
-	);
-	const data1 = [];
-	data1.push(
-		[{ text: "Gaji pokok" }, ":", prettyMoney(data.gaji_pokok)]
-	);
-	const tunjangan = JSON.parse(data.info_tunjangan);
-	for (const [key, value] of Object.entries(tunjangan)) {
-		data1.push([
-			{ text: key.replaceAll("_"," ").replace(/^./, c => c.toUpperCase()) },
-			":", prettyMoney(value)
-		]);
-	}
-	const potongan = JSON.parse(data.info_potongan);
-	for (const [key, value] of Object.entries(potongan)) {
-		data1.push([
-			{ text: key.replaceAll("_"," ").replace(/^./, c => c.toUpperCase()) },
-			":", prettyMoney(value)
-		]);
-	}
-	data1.push([
-		{ text: "Gaji bersih", style: "judul" },
-		{ text: ":", style: "judul" },
-		{ text: prettyMoney(gajiBersih), style: "judul" }
-	]);
-	content.push({ columns: [{ width: 226.77, table: { widths: ["*", 12, 90], body: data1 } }] });
-	
-	const docDefinition = {
-		pageSize: "A4",
-		pageMargins: [43, 43, 43, 43],
-		defaultStyle: {
-			font: "Helvetica"
-		},
-		content,
-		styles: {
-			jago: { bold: true },
-			judul: { bold: true, fontSize: 12, color: "green" },
-			header: { bold: true, fontSize: 12, alignment: "center", color: "black" }
-		}
-	};
-	const pathFile = path.join(folderFoto, filename);
-	
-	const pdfDoc = printer.createPdfKitDocument(docDefinition);
-	return new Promise((resolve, reject) => {
-		const stream = require("fs").createWriteStream(pathFile);
-		stream.on("finish", resolve);
-		stream.on("error", reject);
-		pdfDoc.pipe(stream);
-		pdfDoc.end();
-	});
-}
 
 function buatPdfRiwayat(data, periode, path) {
 	const content = [

@@ -570,14 +570,34 @@ class Saham {
 		}
 	}
 	
+	async tambahPembagian() {
+		const p = pembuatJendela();
+		makeButton("invisible-btn", "Pembagian dividen", null, "Pictures/investor.png", p);
+		makeLabel("Nilai keuntungan", "teks", p);
+		const laba = entryMaker("Masukkan nilai keuntungan", "number", "Pictures/banknotes.png", p);
+		makeLabel("Periode", "teks", p);
+		const prd = pembuatCombo(p, "- Pilih periode -", ["1 bulan", "3 bulan", "6 bulan", "12 bulan"]);
+		makeButton("btn", "Lanjut", async () => {
+			const untung = safeFloat(laba.value.trim());
+			const periode = prd.value.toLowerCase();
+			if (untung <= 0 || kosong(periode)) return;
+			const data = { laba: untung, prd: periode }
+			if (await modalShow(confirm, "Data telah siap. Lanjutkan?")) {
+				const res = await postDataKedua("pembagian_dividen", data);
+				if (await message(res)) this.setup();
+			}
+		}, null, p);
+	}
+	
 	setup() {
 		resetJudul("PENGELOLAAN SAHAM");
 		const tengah = document.getElementById("tengah");
 		tengah.innerHTML = "";
 		const prtButton = makeParent("container-horizontal", tengah);
 		this.atas = makeParent("container", tengah);
-		this.btnTambah = newmakeButton(prtButton, "btn", "Terbitkan saham baru", null, () => this.terbitkanSaham());
+		this.btnTambah = newmakeButton(prtButton, "btn", "Saham baru", null, () => this.terbitkanSaham());
 		pembuatButton(prtButton, [
+			["btn", "Pembagian", () => this.tambahPembagian()],
 			["btn", "Riwayat saldo", () => this.riwayat("riwayat_saldo")],
 			["btn", "Riwayat profit", () => this.riwayat("riwayat_profit")]
 		]);
@@ -666,396 +686,13 @@ class Lainnya {
 	}
 }
 
-class Keuangan {
-	safeSave(obj, tipe) {
-		let f = {}
-		for (const [key, value] of Object.entries(obj)) {
-			f[key] = tipe === "float" ? safeFloat(value) : safeInt(value);
-		}
-		return f;
-	}
-	
-	siapkanFrames() {
-		const atas = makeParent("container-horizontal", this.tengah);
-		this.bawah = makeParent("container", this.tengah);
-		pembuatButtonGambar(atas, [
-			["btns", "Keuangan", () => this.keuangan(), "Pictures/budget.png"],
-			["btns", "Staf", () => this.tampilkanKaryawan(), "Pictures/employees.png"],
-			["btns", "Catatan gaji", () => this.catatanGaji(), "Pictures/laporan_keuangan.png"]
-		]);
-		atas.querySelectorAll("button").forEach(btn => {
-			btn.style.border = "none";
-		});
-		this.keuangan();
-	}
-	
-	async catatanGaji() {
-		this.bawah.innerHTML = "";
-		const data = await getData("riwayat_pencatatan_gaji", false, "lihat_data_invest");
-		const parent = pembuatField(this.bawah, "Riwayat pencatatan gaji");
-		
-		const td = pembuatTabel(
-			parent,
-			["Id riwayat", "Tanggal", "Status"],
-			["id_riwayat", "tanggal", "status"],
-			data
-		);
-		td.forEach((item, i) => {
-			item.onclick = (e) => {
-				const parent = makeFlyParent(e);
-				const obj = data[i];
-				pembuatButtonGambar(parent, [
-					["btns", "Detail", () => this.detailRiwayatGaji(JSON.parse(obj.data)), "Pictures/cari.png"],
-					["btns", "Hapus", null, "Pictures/hapus.png"]
-				]);
-			}
-		});
-	}
-	
-	detailRiwayatGaji(data) {
-		const parent = pembuatJendela();
-		const p = makeParent("container", parent);
-		p.style.display = "grid";
-		p.style.gridTemplateColumns = "repeat(3,1fr)";
-		
-		for (const [key, value] of Object.entries(data)) {
-			for (const teks of [capitalize(key.replaceAll("_"," ")), ":", formatMataUang(value)]) {
-				makeLabel(teks, "teks", p);
-			}
-		}
-	}
-	
-	dataLengkap(data) {
-		const parent = pembuatJendela();
-		const f = pembuatField(parent, `Detail info ${data.nama}`);
-		const info_potongan = JSON.parse(data.info_potongan);
-		const info_tunjangan = JSON.parse(data.info_tunjangan);
-		const info_rekening = JSON.parse(data.info_rekening);
-		
-		const prt = makeParent("container", f);
-		prt.style.display = "grid";
-		prt.style.gridTemplateColumns = "repeat(3,1fr)";
-		
-		for (const item of [info_potongan, info_tunjangan, info_rekening]) {
-			for (const [key, value] of Object.entries(item)) {
-				let val = key.toLowerCase() === "nomor rekening" ? String(value) : formatMataUang(value);
-				makeLabel(key, "biasa", prt);
-				makeLabel(":", "biasa", prt);
-				makeLabel(val, "biasa", prt);
-			}
-		}
-	}
-	
-	editKaryawan(data, p) {
-		p.innerHTML = "";
-		let newInp = {};
-		const parent = makeParent("frame", p);
-		const p1 = makeParent("container", parent);
-		const p2 = makeParent("container", parent);
-		const p3 = makeParent("container", parent);
-		const p4 = makeParent("container", parent);
-		const p5 = makeParent("container", parent);
-		console.log(data);
-		for (const [key, value] of Object.entries(data)) {
-			if (!["id", "created_at", "inisial_code", "nama", "tanggal_mulai"].includes(key.toLowerCase())) {
-				if (!["info_pembayaran", "info_potongan", "info_rekening", "info_tunjangan"].includes(key.toLowerCase())) {
-					makeLabel(capitalize(key.replaceAll("_"," ")), "teks", p1);
-					const inp = makeEntry(`Masukkan ${key.replaceAll("_"," ")} baru...`, "text", p1);
-					inp.value = value;
-					newInp[key] = inp;
-				} else {
-					let prt = p2;
-					if (key.toLowerCase() === "info_pembayaran") { prt = p4; }
-					else if (key.toLowerCase() === "info_potongan") { prt = p3; }
-					else if (key.toLowerCase() === "info_rekening") { prt = p5; }
-					
-					const val = JSON.parse(value);
-					for (const [k, v] of Object.entries(val)) {
-						let tipe = "number";
-						if (["nama bank", "nama pemilik rekening"].includes(k.toLowerCase())) { tipe = "text"; }
-						else if (k.toLowerCase() === "pembayaran_terakhir") { tipe = "date"; }
-						
-						makeLabel(capitalize(k.replaceAll("_"," ")), "teks", prt);
-						const inp = makeEntry(`Masukkan ${k.replaceAll("_"," ")} baru...`, tipe, prt);
-						inp.value = v;
-						newInp[k] = inp;
-					}
-				}
-			}
-		}
-		const btnSimpan = makeButton("btn", "Simpan", null, null, p5);
-		btnSimpan.onclick = () => {
-			const hasil = pecahObject(newInp);
-			console.log(hasil);
-		}
-	}
-	
-	async hapus_karyawan(data) {
-		if (await modalShow(confirm, `Anda akan menghapus ${data.nama} dari daftar karyawan. Lanjutkan?`)) {
-			const dataKirim = {
-				key: "inisial_code",
-				tabel: "data_karyawan",
-				pool: "poolinvest",
-				data: [data.inisial_code]
-			}
-			const res = await postDataKedua("hapus_serbaguna_kedua", dataKirim);
-			const result = await message(res);
-			if (result) this.staff();
-		}
-	}
-	
-	async tampilkanKaryawan() {
-		const data = await getData("data_karyawan");
-		if (kosong(data)) {
-			const lbl = makeLabel("Data karyawan tidak tersedia", "biasa", this.bawah);
-			lbl.style.color = "red";
-			return;
-		}
-		const tabel = makeTable(`
-			<tr>
-				<th>Inisial code</th>
-				<th>Nama</th>
-				<th>Status karyawan</th>
-				<th>Tanggal mulai bekerja</th>
-				<th>Gaji pokok</th>
-				<th>Gaji terkumpul</th>
-				<th>Pembayaran terakhir</th>
-			</tr>
-		`);
-		this.bawah.innerHTML = "";
-		this.bawah.appendChild(tabel);
-		for (const i of data) {
-			const tr = document.createElement("tr");
-			let teks = `
-				<td>${i.inisial_code}</td>
-				<td>${i.nama}</td>
-				<td>${i.status}</td>
-				<td>${i.tanggal_mulai}</td>
-				<td>${formatMataUang(i.gaji_pokok)}</td>
-			`;
-			const pembayaran = i.info_pembayaran ? JSON.parse(i.info_pembayaran) : {};
-			teks += `<td>${formatMataUang(pembayaran.gaji_terkumpul ?? 0)}</td>
-				<td>${pembayaran.pembayaran_terakhir ?? "-"}</td>
-			`;
-			tr.innerHTML = teks;
-			tabel.appendChild(tr);
-			tr.onclick = (e) => {
-				const p = makeFlyParent(e);
-				pembuatButtonGambar(p, [
-					["btns", "Lihat data lengkap", () => this.dataLengkap(i), "Pictures/cari.png"],
-					["btns", "Detail gaji", () => this.detailGaji(i), "Pictures/banknotes.png"],
-					["btns", "Edit staf", () => this.editKaryawan(i, div), "Pictures/edit.png"],
-					["btns", "Hapus staf", () => this.hapus_karyawan(i), "Pictures/hapus.png"]
-				]);
-			}
-		}
-		makeButton("btn", "Tambah staf", () => this.staff(), null, this.bawah);
-	}
-	
-	async detailGaji(item) {
-		hideOverlay();
-		this.bawah.innerHTML = "";
-		const infoBayar = JSON.parse(item.info_pembayaran);
-		let dataForTabel = [];
-		for (const [k, v] of [
-			["Nama", item.nama], ["Inisial code", item.inisial_code], ["Gaji pokok", formatMataUang(item.gaji_pokok)]
-		]) dataForTabel.push({ aspek: k, value: v });
-
-		for (const [key, value] of Object.entries(infoBayar)) {
-			let val = value;
-			if (key.toLowerCase() === "pembayaran_terakhir") {
-				const payTime = new Date(value);
-				val = `${payTime.getDate()} ${mapBulan[payTime.getMonth() + 1]} ${payTime.getFullYear()}`;
-			}
-			dataForTabel.push({
-				aspek: capitalize(key.replaceAll("_"," ")),
-				value: val
-			});
-		}
-		
-		const cekGajian = await fetch(url + "periksa_pembayaran_gaji", { method: "POST" });
-		const dataGajian = await cekGajian.json();
-		
-		let find = null;
-		if (!(kosong(dataGajian)))
-			find = dataGajian.find(p => p.inisial_code.toLowerCase() === item.inisial_code.toLowerCase()) ?? null;
-		
-		dataForTabel.push({
-			aspek: "Status gajian",
-			value: kosong(find) ? "Belum gajian" : "Sudah gajian"
-		});
-		pembuatTabel(this.bawah, ["Aspek", "Value"], ["aspek", "value"], dataForTabel);
-		
-		const fr = makeParent("container-horizontal", this.bawah);
-		const buttonInfo = [];
-		if (infoBayar.gaji_terkumpul > 100000) buttonInfo.push(
-			["btn", "Cairkan gaji", () => this.cairkanGaji(item)]
-		);
-		if (!(kosong(find))) buttonInfo.push(
-			["btn", "Bayar gaji", () => new TinjauGajiKaryawan([find]).setup()]
-		);
-		if (buttonInfo.length) pembuatButton(fr, buttonInfo);
-	}
-	
-	async cairkanGaji(item) {
-		const rekening = JSON.parse(item.info_rekening);
-		const gaji = await modalShow("Nilai gaji", "Masukkan nilai gaji yang hendak dicairkan", true);
-		if (kosong(gaji)) return;
-		setTimeout(async () => {
-			const dibayar = safeFloat(gaji);
-			const infoBayar = JSON.parse(item.info_pembayaran);
-			if (dibayar > infoBayar.gaji_terkumpul) {
-				await modalShow(gagal, "Gaji tidak cukup");
-				return;
-			}
-			if (await modalShow(confirm,
-				`Silahkan bayar atau transfer sejumlah
-				${formatMataUang(dibayar)} ke:\n
-				Nomor rekening: ${rekening["nomor rekening"]}
-				Nama pemilik: ${rekening["nama pemilik rekening"]}
-				Bank: ${rekening["nama bank"]}\n
-				Mohon konfirmasi bahwa ${rekening["nama pemilik rekening"]} telah menerima.
-				Tekan 'Ok' untuk lanjutkan!`)) {
-				const dataKirim = {
-					id: item.inisial_code,
-					nama: item.nama,
-					nilai: dibayar,
-					info_pembayaran: infoBayar,
-					operator: user,
-					sumber: idDevice
-				}
-				const res = await postDataKedua("cairkan_gaji", dataKirim);
-				const result = await message(res);
-				if (result) this.tampilkanKaryawan();
-			}
-		}, 0);
-	}
-	
-	async staff() {
-	  this.bawah.innerHTML = "";
-	  const bwh = makeParent("frame", this.bawah);
-	  const user = await getData("users", false, "lihat_data");
-	  
-	  const p1 = pembuatField(bwh, "Info umum");
-	  const nama = pembuatCombo(p1, "- Pilih nama -", 
-	    [...new Set(user.map(p => `${p.inisial_code} - ${p.nama}`))]);
-	  const info1 = pembuatEntry(p1, [
-	    ["tanggal mulai", "", "date"],
-	    ["gaji pokok", "Masukkan gaji pokok", "number"]
-	  ]);
-	  const statusKaryawan = pembuatCombo(p1, "- Status Karyawan -", 
-	    ["Tetap", "Kontrak", "Magang", "Harian"]);
-	  
-	  const p2 = pembuatField(bwh, "Tunjangan Tetap");
-	  const info2 = pembuatEntry(p2, [
-	    ["tunjangan jabatan", "Opsional", "number"],
-	    ["tunjangan transport", "Opsional", "number"],
-	    ["tunjangan makan", "Opsional", "number"]
-	  ]);
-	  
-	  const p3 = pembuatField(bwh, "Potongan Tetap");
-	  const info3 = pembuatEntry(p3, [     
-	    ["potongan BPJS", "Opsional", "number"],
-	    ["potongan PPh 21", "Opsional", "number"]
-	  ]);
-	  
-	  const p4 = pembuatField(bwh, "Informasi rekening");
-	  const rekening = pembuatEntry(p4, [
-	    ["nama bank", "Contoh: BCA / Mandiri", "text"],
-	    ["nomor rekening", "Masukkan nomor rekening", "text"],
-	    ["nama pemilik rekening", "Sesuai nama di buku tabungan", "text"],
-	  ]);
-	  
-	  const btnSimpan = makeButton("btn", "Simpan", null, null, this.bawah);
-	  btnSimpan.onclick = async () => {
-	    const name = nama.value.split(" - ");
-	    const namaKaryawan = name[1], inisialCode = name[0];
-	    const status_karyawan = statusKaryawan.value;
-	    const result1 = pecahObject(info1);
-	    const result2 = pecahObject(info2);
-	    const result3 = pecahObject(info3);
-	    const result4 = pecahObject(rekening);
-	    
-	    const dataAllIn = {
-	      nama: namaKaryawan,
-	      status: status_karyawan,
-	      inisial_code: inisialCode,
-	      start: result1["tanggal mulai"],
-	      gaji: safeFloat(result1["gaji pokok"]),
-	      info_tunjangan: this.safeSave(result2, "float"),
-	      info_potongan: this.safeSave(result3, "float"),
-	      info_rekening: result4
-	    };
-	    
-	    if (await modalShow(confirm, "Data telah siap. Simpan sekarang?")) {
-	      const res = await postDataKedua("tambah_karyawan", dataAllIn);
-	      await message(res);
-	      this.setup();
-	    }
-	  };
-	}
-	
-	async keuangan() {
-		this.bawah.innerHTML = "";
-		if (integrated) {
-			const keuangan = await getDt("get_keuangan");
-			const parent = pembuatField(this.bawah, "Informasi keuangan");
-			
-			const part = makeParent("container", parent);
-			part.style.border = "none";
-			part.style.display = "grid";
-			part.style.gridTemplateColumns = "repeat(3, 1fr)";
-			const labaBersih = 
-				(keuangan.pendapatan ?? 0) -
-				(keuangan.hpp ?? 0) -
-				(keuangan.beban ?? 0)
-			;
-			const info = [
-				["Saldo kas", keuangan.kas ?? 0],
-				["Persediaan stok", keuangan.persediaan ?? 0],
-				["Harga pokok penjualan", keuangan.hpp ?? 0],
-				["Pendapatan", keuangan.pendapatan ?? 0],
-				["Modal", keuangan.modal ?? 0],
-				["Pengeluaran / beban", keuangan.beban ?? 0],
-				["Pengambilan pribadi", keuangan.pengambilan ?? 0],
-				["Potongan voucher", keuangan.voucher ?? 0],
-				["Keuntungan bersih", labaBersih]
-			];
-			
-			for (const [key, value] of info) {
-				makeLabel(key, "biasa", part);
-				makeLabel(":", "biasa", part);
-				makeLabel(formatMataUang(value), "biasa", part);
-			}
-			const warning = "WARNING. Saldo kas telah dikurangi dengan potongan voucher. Harap meninjau kembali saldo kas dengan saldo fisik.";
-			const labelWarning = makeLabel(warning, "biasa", part);
-			labelWarning.style.gridColumn = "1/-1";
-			labelWarning.style.color = "red";
-			labelWarning.style.padding = "10px";
-			labelWarning.style.border = "1px solid grey";
-			labelWarning.style.borderRadius = "5px";
-			
-			part.querySelectorAll(".teks").forEach(teks => {
-				teks.style.fontFamily = "monospace";
-			});
-		}
-	}
-	
-	async setup() {
-		this.tengah = document.getElementById("tengah");
-		this.tengah.innerHTML = "";
-		this.siapkanFrames();
-	}
-}
-
 function setButtonBawah() {
 	const parent = document.getElementById("bawah");
 	const info = [
 		["Beranda", "Pictures/home.png", () => dash.setup()],
 		["Investor", "Pictures/investor.png", () => investor.setup()],
 		["Saham", "Pictures/saham.png", () => saham.setup()],
-		["Keuangan", "Pictures/riwayat_keuangan.png", () => keuangan.setup()],
-		["Lainnya", "Pictures/owner080102.png", () => lain.setup()]
+		["Lainnya", "Pictures/other-menu.png", () => lain.setup()]
 	]
 	for (const [teks, gambar, command] of info) {
 		newmakeButton(parent, "btn", teks, gambar, command);
@@ -1082,7 +719,6 @@ const dash = new Dashboard()
 const investor = new Investor();
 const saham = new Saham();
 const lain = new Lainnya();
-const keuangan = new Keuangan();
 
 window.onload = async function() {
 	prepareIdDevice();
@@ -1092,134 +728,7 @@ window.onload = async function() {
 	dash.setup();	
 }
 
-class TinjauGajiKaryawan {
-	constructor(data) {
-		this.data = data;
-	}
 	
-	tinjau(item, data, aspek) {
-		const hasil = pecahObject(data);
-		const nilai = safeFloat(hasil.nilai);
-		let info = aspek.toLowerCase() === "potongan" ? JSON.parse(item.info_potongan) : JSON.parse(item.info_tunjangan);
-		info[hasil.aspek.toLowerCase()] = nilai;
-		let key = aspek.toLowerCase() === "potongan" ? "info_potongan" : "info_tunjangan";
-		item[key] = JSON.stringify(info);
-		
-		this.data = this.data.map(i =>
-			i.inisial_code === item.inisial_code ? item : i
-		);
-		this.siapkanLayout(this.data);
-	}
-	
-	async simpanDataGaji(data) {
-		if (await modalShow(confirm, `Simpan data gaji milik ${data.nama} sekarang?`)) {
-			const res = await postDataKedua("tambah_data_gaji", data);
-			const result = await message(res);
-			if (result) {
-				this.data = this.data.filter(p => p.inisial_code !== data.inisial_code);
-				this.siapkanLayout(this.data);
-			}
-		}
-	}
-	
-	siapkanLayout(data) {
-		this.tengah.innerHTML = "";
-		for (const item of data) {
-			const p = makeParent("frame", this.tengah);
-			const name = makeLabel(item.nama.toUpperCase(), "jdl", p);
-			name.style.alignSelf = "center";
-			const kiri = makeParent("container", p);
-			const kanan = makeParent("container", p);
-			
-			const tunjangan = JSON.parse(item.info_tunjangan);
-			const potongan = JSON.parse(item.info_potongan);
-			
-			const labelGaji = makeLabel(`Gaji pokok: ${formatMataUang(item.gaji_pokok)}`, "teks", kiri);
-			const info = pembuatField(kiri, "Info umum");
-			const parentInfo = makeParent("container", info);
-			parentInfo.style.display = "grid";
-			parentInfo.style.gridTemplateColumns = "repeat(3,1fr)";
-			
-			let totalTunjangan = 0, totalPotongan = 0;
-			
-			for (const [key, value] of Object.entries(tunjangan)) {
-				makeLabel(capitalize(key), "biasa", parentInfo);
-				makeLabel(":", "biasa", parentInfo);
-				makeLabel(formatMataUang(value), "biasa", parentInfo);
-				totalTunjangan += value;
-			}
-			
-			for (const [key, value] of Object.entries(potongan)) {
-				makeLabel(capitalize(key), "biasa", parentInfo);
-				makeLabel(":", "biasa", parentInfo);
-				makeLabel(formatMataUang(value), "biasa", parentInfo);
-				totalPotongan += value;
-			}
-			
-			const gajiBersih = item.gaji_pokok + totalTunjangan - totalPotongan;
-			const labelBersih = makeLabel(`Gaji bersih: ${formatMataUang(gajiBersih)}`, "teks", kiri);
-			for (const i of [labelGaji, labelBersih]) {
-				i.style.fontSize = "1.1rem";
-				i.style.fontWeight = "600";
-			}
-			
-			const aspek = pembuatCombo(kanan, "- Pilih satu -", ["Potongan", "Tunjangan"]);	
-			const lanjutanTunjangan = pembuatEntry(kanan, [
-				["aspek", "", "text"],
-				["nilai", "", "number"]
-			]);
-			
-			const parentButton = makeParent("container-horizontal", kanan);
-			const btnSimpan = makeButton("btn", "Simpan", () => this.simpanDataGaji(item), null, parentButton);
-			const btnTinjau = makeButton("btn btn-cancel", "Tinjau", () => this.tinjau(item, lanjutanTunjangan, aspek.value), null, parentButton);
-			aspek.onchange = () => {
-				const selectedAspect = aspek.value.toLowerCase();
-				if (selectedAspect.toLowerCase() === "- pilih satu -") return;
-				p.querySelectorAll("input").forEach(inp => {
-					if (inp.type === "text") { inp.placeholder = `Masukkan nama ${selectedAspect}`; }
-					else if (inp.type === "number") { inp.placeholder = `Masukkan nilai ${selectedAspect}`; }
-				});
-			}
-			
-		}
-	}
-
-	setup() {
-		document.querySelectorAll(".dropdown-overlay").forEach(item => { item.style.display = "none"; });
-		this.tengah = document.getElementById("tengah");
-		this.siapkanLayout(this.data);
-	}
-}
-
-async function cekGajian() {
-	const dt = await fetch(url + "periksa_pembayaran_gaji", { method: "POST" });
-	const dataGajian = await dt.json();
-	
-	if (!(kosong(dataGajian))) {
-		const parent = makeParent("dropdown-overlay");
-		parent.style.display = "flex";
-		parent.style.flexDirection = "column";
-		parent.style.right = "5px";
-		parent.style.top = "5px";
-		document.body.appendChild(parent);
-		
-		const lbl = makeLabel(`Terdapat ${dataGajian.length} staf telah jatuh tempo dalam pembayaran gaji. Mohon lakukan peninjauan`, "biasa", parent);
-		const p = makeParent("container-horizontal", parent);
-		const btnTinjau = makeButton("btn", "Tinjau", () => new TinjauGajiKaryawan(dataGajian).setup(), null, p);
-		const btnBatal = makeButton("btn btn-cancel", "Batal", () => {
-			parent.style.display = "none";
-		}, null, p);
-	}
-	setTimeout(() => {
-		document.querySelectorAll(".dropdown-overlay").forEach(item => {
-			item.style.display = "none";
-		});
-	}, 10000);
-}
-
-setTimeout(cekGajian, 3000);
-setInterval(cekGajian, 60000);
-
 </script>
 	
 </body>

@@ -529,12 +529,188 @@ class Transaksi {
 			this.setLabelTotal();
 			this.lihatKeranjang();
 		} catch (err) {
-			console.error(`Terjadi kesalahan pengolahan data: ${err}`)
 			this.operasiSecondKeranjang(); //penanda
 			this.totalBelanja = secondKeranjang.reduce((sum, a) => sum + a.subtotal_jual, 0);
-			this.labelTotal.textContent = "Total: " + formatMataUang(this.totalBelanja);
+			this.setLabelTotal();
 			this.lihatKeranjang(); 
 		}
+	}
+	
+	getInfoPajak() { return [this.pajak[0]?.aktif ?? 0, this.pajak[0]?.persen ?? 0]; }
+	
+	operasiSecondKeranjang() {
+		secondKeranjang = [];
+		const [statusPajak, persenPajak] = this.getInfoPajak();
+		
+		for (const item of keranjang) {
+			const idProduk = item.id;
+			let qtySisa = item.qty ?? 0;
+			const nama = item.nama ?? "";
+			const barcode = item.barcode ?? "";
+			const harga = item.harga ?? 0;
+			
+			const findB = this.B.find(
+				p =>
+				p.id_produk === idProduk &&
+				p.min_beli <= qtySisa
+			) ?? null;
+			if (findB) {
+				const qtyB = Math.floor(qtySisa / findB.min_beli);
+				qtySisa %= findB.min_beli;
+				const hargaSatuan = kenaPajak(
+					findB.harga_jual,
+					statusPajak,
+					persenPajak
+				);
+				const subtotalModal = findB.harga_modal * qtyB;
+	
+				secondKeranjang.push({
+					"id": idProduk,
+					"nama": `${findB.nama} x${findB.min_beli}`,
+					"barcode": findB.barcode,
+					"qty": qtyB,
+					"qty_asli": qtyB * findB.min_beli,
+					"harga_jual": Math.round(hargaSatuan),
+					"subtotal_jual": Math.round(hargaSatuan * qtyB),
+					"harga_modal": Math.round(findB.harga_modal),
+					"subtotal_modal": Math.round(subtotalModal),
+					"laba": Math.round((findB.harga_jual * qtyB) - subtotalModal),
+					"harga_asli": Math.round(harga),
+					"potongan_tingkat": Math.round(
+						hitungPotonganTingkat(
+							harga,
+							findB.min_beli,
+							findB.harga_jual,
+							statusPajak,
+							persenPajak
+						) * qtyB
+					),
+					"potongan_diskon": Math.round(0),
+					"min_diskon": "",
+					"min_tingkat": findB.min_beli,
+					"tipe_promo": "tingkat",
+					"persen_pajak": persenPajak
+				});
+			}
+			const findA = this.A.find(
+				p => 
+				p.id_produk === idProduk &&
+				p.min_beli <= qtySisa
+			) ?? null;
+			if (findA) {
+				const qtyA = Math.floor(qtySisa / findA.min_beli);
+				qtySisa %= findA.min_beli;
+				const hargaSatuan = kenaPajak(
+					findA.harga_jual,
+					statusPajak,
+					persenPajak
+				);
+				const subtotalModal = findA.harga_modal * qtyA;
+	
+				secondKeranjang.push({
+					"id": idProduk,
+					"nama": `${findA.nama} x${findA.min_beli}`,
+					"barcode": findA.barcode,
+					"qty": qtyA,
+					"qty_asli": qtyA * findA.min_beli,
+					"harga_jual": Math.round(hargaSatuan),
+					"subtotal_jual": Math.round(hargaSatuan * qtyA),
+					"harga_modal": Math.round(findA.harga_modal),
+					"subtotal_modal": Math.round(subtotalModal),
+					"laba": Math.round((findA.harga_jual * qtyA) - subtotalModal),
+					"harga_asli": Math.round(harga),
+					"potongan_tingkat": Math.round(
+						hitungPotonganTingkat(
+							harga,
+							findA.min_beli,
+							findA.harga_jual,
+							statusPajak,
+							persenPajak
+						) * qtyA
+					),
+					"potongan_diskon": Math.round(0),
+					"min_diskon": "",
+					"min_tingkat": findA.min_beli,
+					"tipe_promo": "tingkat",
+					"persen_pajak": persenPajak
+				});
+			}
+			if (qtySisa > 0) {
+				const produkRow = this.produk.find(p => p.id_produk === idProduk) ?? null;
+				const hargaModal = produkRow ? produkRow.harga_modal : 0;
+				const subtotalModal = hargaModal * qtySisa;
+				
+				const findDiskon = this.diskon.find(
+					p =>
+					p.nama.toLowerCase() === nama.toLowerCase() &&
+					p.barcode === barcode &&
+					p.min <= qtySisa
+				) ?? null;
+				
+				if (findDiskon) {
+					const hargaSetelahDiskon =
+						findDiskon.harga_jual *
+						(1 - findDiskon.persen / 100);
+	
+					const hargaJual = kenaPajak(
+						hargaSetelahDiskon,
+						statusPajak,
+						persenPajak
+					);
+	
+					secondKeranjang.push({
+						"id": idProduk,
+						"nama": nama,
+						"barcode": barcode,
+						"qty": qtySisa,
+						"qty_asli": qtySisa,
+						"harga_jual": Math.round(hargaJual),
+						"subtotal_jual": Math.round(hargaJual * qtySisa),
+						"harga_modal": Math.round(hargaModal),
+						"subtotal_modal": Math.round(subtotalModal),
+						"laba": Math.round(
+							(hargaJual * qtySisa) - subtotalModal
+						),
+						"harga_asli": Math.round(harga),
+						"potongan_tingkat": Math.round(0),
+						"potongan_diskon": Math.round(
+							(findDiskon.harga_jual - hargaSetelahDiskon) * qtySisa
+						),
+						"min_diskon": findDiskon.min,
+						"min_tingkat": "",
+						"tipe_promo": "diskon",
+						"persen_pajak": persenPajak
+					});
+				} else {
+					const hargaJual = kenaPajak(
+						harga,
+						statusPajak,
+						persenPajak
+					);
+					secondKeranjang.push({
+						"id": idProduk,
+						"nama": nama,
+						"barcode": barcode,
+						"qty": qtySisa,
+						"qty_asli": qtySisa,
+						"harga_jual": Math.round(hargaJual),
+						"subtotal_jual": Math.round(hargaJual * qtySisa),
+						"harga_modal": Math.round(hargaModal),
+						"subtotal_modal": Math.round(subtotalModal),
+						"laba": Math.round(
+							(harga * qtySisa) - subtotalModal
+						),
+						"harga_asli": Math.round(harga),
+						"potongan_tingkat": Math.round(0),
+						"potongan_diskon": Math.round(0),
+						"min_diskon": "",
+						"min_tingkat": "",
+						"tipe_promo": "",
+						"persen_pajak": persenPajak
+					});
+				}
+			}
+		}	
 	}
 	
 	lihatKeranjang() {
@@ -959,12 +1135,12 @@ class Transaksi {
 	getNoTrans() { return this.noTrans; }
 	
 	async setup() {
-		this.produk = await getData("produk");
-		this.pajak = await getData("pajak");
-		this.qr = await getData("status_qr");
-		this.A = await getData("tingkat_a");
-		this.B = await getData("tingkat_b");
-		this.diskon = await getData("produk_diskon");
+		this.produk = await getData("produk", true);
+		this.pajak = await getData("pajak", true);
+		this.qr = await getData("status_qr", true);
+		this.A = await getData("tingkat_a", true);
+		this.B = await getData("tingkat_b", true);
+		this.diskon = await getData("produk_diskon", true);
 		this.mapBarcode = Object.fromEntries(this.produk.map(p => [p.barcode, p]));
 		
 		if (!(kosong(this.pajak))) {

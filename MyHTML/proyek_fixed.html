@@ -3505,6 +3505,7 @@ class Produk {
 				</td>
 				<td style="background: ${warna};">${status}</td>
 			`;
+			tr.onclick = () => this.tambahStok(item.id_produk);
 			tabel.appendChild(tr);
 		}
 		this.sudahTampil += berikutnya.length;
