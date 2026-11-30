@@ -409,16 +409,17 @@ class Investor {
 
 class Saham {
 	async terbitkanSaham() {
-		this.atas.innerHTML = "";
+		const p = pembuatJendela();
+		makeButton("invisible-btn", "Saham baru", null, "Pictures/investor.png", p);
 		const investor = await getData("investor");
 		const names = [...new Set(investor.map(p => p.id_investor + " - " + p.nama))];
-		const opsi = pembuatCombo(this.atas, "- Pilih investor -", names);
-		makeLabel("Modal investasi", "teks", this.atas);
-		const modal = entryMaker("Masukkan jumlah modal...", "number", "Pictures/banknotes.png", this.atas);
-		makeLabel("Keterangan", "teks", this.atas);
-		const ket = entryMaker("Masukkan keterangan...", "text", "Pictures/edit.png", this.atas);
-		this.btnTambah.textContent = "Simpan";
-		this.btnTambah.onclick = async () => {
+		const opsi = pembuatCombo(p, "- Pilih investor -", names);
+		makeLabel("Modal investasi", "teks", p);
+		const modal = entryMaker("Masukkan jumlah modal...", "number", "Pictures/banknotes.png", p);
+		makeLabel("Keterangan", "teks", p);
+		const ket = entryMaker("Masukkan keterangan...", "text", "Pictures/edit.png", p);
+		const btnSimpan = makeButton("btn", "Simpan", null, null, p);
+		btnSimpan.onclick = async () => {
 			const inv = opsi.value;
 			if (inv.toLowerCase() === "- pilih investor -") {
 				await modalShow(gagal, "Silahkan pilih calon pemilik saham terlebih dahulu");
@@ -525,9 +526,9 @@ class Saham {
 	        tr.onclick = (e) => {
 	        	const p = makeFlyParent(e);
 	        	pembuatButtonGambar(p, [
-	        		["btns", "Tambah proporsi saham", () => this.tambahProporsiSaham(item), "Pictures/add.png"],
-	        		["btns", "Cairkan profit", () => this.cairkanProfit(item), "Pictures/banknotes.png"],
-	        		["btns", "Hapus saham", () => this.hapusSaham(item), "Pictures/hapus.png"]
+	        		["invisible-btn", "Tambah proporsi saham", () => this.tambahProporsiSaham(item), "Pictures/add.png"],
+	        		["invisible-btn", "Cairkan profit", () => this.cairkanProfit(item), "Pictures/banknotes.png"],
+	        		["invisible-btn", "Hapus saham", () => this.hapusSaham(item), "Pictures/hapus.png"]
 	        	]);
 	        	
 	        }
@@ -553,18 +554,26 @@ class Saham {
 		}
 		const prt = makeParent("frame", this.atas);
 		for (const item of data) {
-			const prt2 = makeParent("container", prt);
-			prt2.style.display = "grid";
-			prt2.style.gridTemplateColumns = "repeat(3,1fr)";
+			const prt2 = makeParent("container", prt); doGrid(prt2);
 			for (const [key, value] of Object.entries(item)) {
-				if (!["created_at", "id"].includes(key.toLowerCase())) {
+				if (!["created_at", "id", "data_pembagian"].includes(key.toLowerCase())) {
 					let val = [
 						"profit_lama", "profit_baru",
-						"saldo_lama", "saldo_baru"
+						"saldo_lama", "saldo_baru",
+						"nilai", "potongan_proporsional"
 					].includes(key.toLowerCase()) ? formatMataUang(value) : String(value);
-					makeLabel(key, "biasa", prt2);
+					makeLabel(capitalize(key.replaceAll("_"," ")), "biasa", prt2);
 					makeLabel(":", "biasa", prt2);
 					makeLabel(val, "biasa", prt2);
+				}
+				if (key.toLowerCase() === "data_pembagian") {
+					const dn = JSON.parse(value);
+					for (const i of ["Periode", ":", (dn.periode ?? "-")]) makeLabel(i, "jdl", prt2);
+					const pt = makeParent("container", prt2);
+					pt.style.gridColumn = "1/-1";
+					const dataPembagian = dn.data ?? [];
+					const header = Object.keys(dataPembagian[0]);
+					pembuatTabel(pt, header.map(k => capitalize(k.replaceAll("_", " "))), header, dataPembagian);
 				}
 			}
 		}

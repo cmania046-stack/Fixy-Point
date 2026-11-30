@@ -2452,28 +2452,30 @@ class PostData {
 			stat: "Gagal",
 			pesan: "Data info investor diperlukan"
 		}, 400];
+		if ((d.tambahan ?? 0) > (data.profit ?? 0)) return [{
+			stat: "Gagal",
+			pesan: `Profit ${data.nama} tidak mencukupi`
+		}, 400];
 		const client = await poolInvest.connect();
 		try {
 			await client.query("BEGIN");
 			const saldoBaru = (data.saldo ?? 0) + (d.tambahan ?? 0);
+			const profitBaru = (data.profit ?? 0) - (d.tambahan ?? 0);
 			await client.query(`
 				INSERT INTO riwayat_saldo (
 					id_investor, tanggal, saldo_lama, saldo_baru,
 					profit_lama, profit_baru, keterangan
 				) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [
 					data.id_investor ?? "", await nowStr(), data.saldo ?? 0, saldoBaru,
-					data.profit ?? 0, data.profit ?? 0, "Tambah proporsi saham"
+					data.profit ?? 0, profitBaru, "Tambah proporsi saham"
 				]
 			);
 			
 			await client.query(`
-				UPDATE data_saham SET
-					saldo = $1,
-					tanggal_update = $2,
-					keterangan = $3
-				WHERE id_investor = $4`, [
-					saldoBaru, await nowStr(), "Penambahan proporsi saham",
-					data.id_investor ?? ""
+				UPDATE data_saham SET saldo = saldo + $1, profit = profit - $2,
+				tanggal_update = $3, keterangan = $4
+				WHERE id_investor = $5`, [
+					d.tambahan ?? 0, d.tambahan ?? 0, await nowStr(), "Penambahan proporsi saham", data.id_investor ?? ""
 				]
 			);
 			
@@ -2485,7 +2487,7 @@ class PostData {
 		} catch (e) { await client.query("ROLLBACK"); return errorReturn(e); }
 		finally { client.release(); }
 	}
-	
+
 	async terbitkan_saham() {
 		const d = this.data;
 		const investor = (d.investor ?? "").split(" - ");
@@ -2543,7 +2545,7 @@ class PostData {
 			await client.query("COMMIT");
 			return [{
 				stat: "Berhasil",
-				pesan: `Saham untuk ${nama} senilai ${modal} telah disimpan`
+				pesan: `Saham untuk ${nama} senilai ${prettyMoney(modal)} telah disimpan`
 			}, 200];
 		} catch (err) {
 			await client.query("ROLLBACK");
