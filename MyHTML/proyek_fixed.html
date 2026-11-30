@@ -3999,7 +3999,7 @@ class OpsiTransaksi {
 		let forTabel = {};
 		for (const [tgl, dataTujuan, judul, key] of pembagianData) {
 			const [t, d] = await postData("periksa_prediksi", { dataSource: tgl, dataSearch: dataTujuan });
-			lineMaker(prt2, judul, "", t, "Nilai prediksi", d);
+			lineMaker(prt2, judul, "", t, "Nilai prediksi", d, "TANGGAL", key.toUpperCase());
 			forTabel["tanggal"] = t;
 			forTabel[key] = d;
 		}

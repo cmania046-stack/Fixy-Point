@@ -776,7 +776,7 @@ app.get("/lain", (req,res) => { res.sendFile(path.join(folderHtml, "mylampion.ht
 app.get("/manajemen_keuangan", (req,res) => { res.sendFile(path.join(folderHtml, "manajemen_keuangan.html")); });
 app.get("/transaksi", (req,res) => { res.sendFile(path.join(folderHtml, "transaksi.html")); });
 app.get("/customer", (req,res) => { res.sendFile(path.join(folderHtml, "Customer2.html")); });
-
+app.get("/gojo", (req,res) => { res.sendFile(path.join(folderHtml, "limitlessGojo.html")); });
 app.get("/tabel_tabel", (req, res) => {
 	res.json(existedTable);
 });

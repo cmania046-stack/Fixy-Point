@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard pos</title>
+
+  <script>
+    let url = "http://localhost:3000/";
+  </script>
+
+  <!-- Pakai CDN biar nggak gagal load -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="style_terang.css">
+
+  <style>
+    /* Fallback kalau style_terang.css tidak ada / belum lengkap */
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      min-width: 280px;
+      height: 320px;          /* Chart.js butuh tinggi eksplisit */
+    }
+    .chart-wrap canvas {
+      width: 100% !important;
+      height: 100% !important;
+    }
+    #tengah {
+      min-height: 100vh;
+      padding: 24px;
+      box-sizing: border-box;
+    }
+    .container {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 16px 20px;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, .08);
+      box-sizing: border-box;
+    }
+    .teks { margin: 0 0 4px; }
+    .biasa { margin: 0 0 12px; color: #666; font-size: .9rem; }
+  </style>
+</head>
+
+<body>
+  <div id="tengah"
+       style="display:flex; flex-direction:column; align-items:center; justify-content:center;">
+  </div>
+</body>
+
+<script>
+  /* ==================== Konfigurasi ==================== */
+  const primary     = "#111111";     // warna garis
+  const primarySoft = "rgba(17,17,17,0.12)"; // grid & area fill
+  const TICK_MS     = 500;           // interval render (ms)
+  const MAX_POINTS  = 60;            // batasi jumlah titik (anti-lag & anti-memory-leak)
+
+  /* ==================== State ==================== */
+  const parent = document.getElementById("tengah");
+  const sumbuX = [];
+  const sumbuY = [];
+
+  let x = 0;
+  let y = 1_000_000;
+  let chart = null;       // simpan instance Chart.js
+  let timerId = null;     // simpan id setInterval
+
+  /* ==================== Helper ==================== */
+  function formatAngka(n) {
+    if (n === 0) return "0";
+    if (Math.abs(n) < 0.0001) return n.toExponential(2);
+    return n.toLocaleString("id-ID", { maximumFractionDigits: 4 });
+  }
+
+  /* ==================== Pembuatan Chart ==================== */
+  function lineMaker(jdl, subjdl, lbls, lbl, data) {
+    // hancurkan chart lama jika ada
+    if (chart) {
+      chart.destroy();
+      chart = null;
+    }
+
+    parent.innerHTML = "";
+
+    const wadah = document.createElement("div");
+    wadah.className = "container";
+
+    const judul = document.createElement("h3");
+    judul.className = "teks";
+    judul.textContent = jdl;
+
+    const subjudul = document.createElement("p");
+    subjudul.className = "biasa";
+    subjudul.textContent = subjdl;
+
+    const subparent = document.createElement("div");
+    subparent.className = "chart-wrap";
+
+    const canvas = document.createElement("canvas");
+    subparent.appendChild(canvas);
+
+    chart = new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: lbls,
+        datasets: [{
+          label: lbl,
+          data: data,
+          borderColor: primary,
+          backgroundColor: primarySoft,
+          fill: true,
+          tension: 0.3,
+          pointRadius: 3,
+          pointHoverRadius: 6,
+          pointBackgroundColor: primary,
+          pointBorderColor: primary
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false, // penting: 500ms interval + animasi = lag & flicker
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${formatAngka(ctx.parsed.y)}`
+            }
+          }
+        },
+        scales: {
+          x: {
+            title: { display: true, text: "Number (x)" },
+            grid: { color: primarySoft }
+          },
+          y: {
+            beginAtZero: true,
+            title: { display: true, text: "Distance (y)" },
+            grid: { color: primarySoft },
+            ticks: {
+              callback: (v) => formatAngka(v)
+            }
+          }
+        }
+      }
+    });
+
+    wadah.appendChild(judul);
+    wadah.appendChild(subjudul);
+    wadah.appendChild(subparent);
+    parent.appendChild(wadah);
+  }
+
+  /* ==================== Loop Utama ==================== */
+  function tick() {
+    x += 1;
+    y = y / 2;
+
+    sumbuX.push(x);
+    sumbuY.push(y);
+
+    // geser jendela: batasi jumlah titik biar performa stabil
+    if (sumbuX.length > MAX_POINTS) {
+      sumbuX.shift();
+      sumbuY.shift();
+    }
+
+    lineMaker(
+      "How Limitless Gojo Satoru Works",
+      "X is number, Y is distance (membelah 2 tiap tick)",
+      sumbuX,
+      "Distance",
+      sumbuY
+    );
+  }
+
+  /* ==================== Start / Stop ==================== */
+  function start() {
+    if (timerId !== null) return;
+    tick(); // langsung render 1x biar tidak kosong
+    timerId = setInterval(tick, TICK_MS);
+  }
+
+  function stop() {
+    clearInterval(timerId);
+    timerId = null;
+  }
+
+  // hentikan loop kalau tab tidak aktif (hemat resource)
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stop();
+    else start();
+  });
+
+  // JANGAN lupa: bersihkan saat halaman ditinggal
+  window.addEventListener("beforeunload", () => {
+    stop();
+    if (chart) chart.destroy();
+  });
+
+  start();
+</script>
+</html>

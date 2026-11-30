@@ -410,7 +410,7 @@ function capitalize(teks=""){
 	return teks[0].toUpperCase() + teks.slice(1).toLowerCase();
 }
 
-function lineMaker(parent, jdl, subjdl, lbls, lbl, data) {
+function lineMaker(parent, jdl, subjdl, lbls, lbl, data, judulX = "", judulY = "") {
 	const wadah = document.createElement("div");
 	wadah.className = "container";
 	const judul = document.createElement("h3");
@@ -449,16 +449,25 @@ function lineMaker(parent, jdl, subjdl, lbls, lbl, data) {
 			},
 			scales: {
 				x: {
+					title: {
+						display: judulX !== "",
+						text: judulX
+					},
 					grid: { color: primarySoft }
 				},
 				y: {
 					beginAtZero: true,
+					title: {
+						display: judulY !== "",
+						text: judulY
+					},
 					grid: { color: primarySoft }
 				}
 			}
 		}
 	});
-
+	
+	wadah.style.animation = "none";
 	for (const item of [judul, subjudul, subparent]) {
 		wadah.appendChild(item);
 	}
