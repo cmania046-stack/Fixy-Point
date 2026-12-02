@@ -290,6 +290,10 @@ class User {
 			await modalShow(gagal, `Gaji ${data.nama} belum bisa dibayarkan`);
 			return;
 		}
+		if (data.gaji_pokok === 0) {
+			await modalShow(gagal, "Silahkan atur nominal gaji terlebih dahulu");
+			return;
+		}
 		clearAllWindow();
 		let infoGaji = { "gaji pokok": data.gaji_pokok, "total": data.gaji_pokok }
 		this.bawah.innerHTML = "";
@@ -308,9 +312,17 @@ class User {
 			["nilai", "Masukkan nilai...", "number"]
 		]);
 		combo.focus();
+		
+		const cttLabel = makeLabel("Catatan", "teks", secParent);
+		const ctt = document.createElement("textarea");
+		ctt.className = "entry";
+		ctt.rows = "10";
+		secParent.appendChild(ctt);
+		for (const x of [cttLabel, ctt]) x.style.display = "none";
+		
 		const prB = makeParent("container-horizontal", this.bawah);
 		const next = makeButton("btn btn-cancel", "Lanjut", null, null, prB);
-		const done = makeButton("btn", "Bayar", () => this.selesaikanPembayaran(infoGaji, data), null, prB);
+		const done = makeButton("btn", "Bayar", null, null, prB);
 		const lanjut = () => {
 			const c = combo.value.toLowerCase();
 			if (c === "- pilih tipe -") return;
@@ -330,16 +342,21 @@ class User {
 				lanjut();
 			}
 		});
+		done.onclick = () => {
+			for (const x of [cttLabel, ctt]) x.style.display = "block";
+			done.onclick = () => this.selesaikanPembayaran(infoGaji, data, ctt.value.trim());
+		}
 		this.tampilkanIsiFormulir(infoGaji, tabel);
 	}
 	
-	async selesaikanPembayaran(data, info) {
+	async selesaikanPembayaran(data, info, catatan) {
 		if (await modalShow(confirm, "Data telah siap. Selesaikan pembayaran sekarang?")) {
 			const res = await postDataKedua("bayar_gaji", {
 				data_pembayaran: data,
 				data_karyawan: info,
 				sumber: idDevice,
-				operator: user
+				operator: user,
+				catatan: catatan
 			});
 			if (await message(res)) this.daftarStaff();
 		}
@@ -480,8 +497,7 @@ class User {
 				const parent = makeParent("container", prt);
 				parent.style.display = "grid";
 				parent.style.gridTemplateColumns = "repeat(3,1fr)";
-				parent.style.border = "none";
-				parent.style.borderBottom = `2.5px solid ${primary}`;
+				parent.style.border = `2.5px solid ${primary}`;
 				
 				for (const [k,v] of Object.entries(item)) {
 					if (!["created_at", "id", "info_gaji"].includes(k.toLowerCase())) {
