@@ -23,6 +23,7 @@ const listTanggal = [
 const listWaktu = ["H:m:s", "H/m/s", "H.m.s", "H:m", "H/m", "H.m"];
 
 const allowedMethods = [
+	"bayar_gaji",
 	"pembagian_dividen",
 	"hapus_serbaguna_kedua",
 	"hapus_saham",
@@ -114,11 +115,12 @@ const allowedMethods = [
 	"perbarui_password",
 	"tambah_kewajiban",
 	"logout_web",
-	"ekspor_file_riwayat"
+	"ekspor_file_riwayat",
+	"edit_nilai_gaji"
 ];
 
 const existedTable = [
-	"riwayat_profit", "persentase", "riwayat_saldo", "data_saham", "investor", "vouchers_data", "ketentuan_voucher", "stok_flow", "users", "vipayment", "info_admin", "pin", "keuangan_lengkap", "aset_lain", "kewajiban", "Pengeluaran", "profil", "produk", "riwayat_utama", "margin", "produk_diskon", "keuangan", "operator",
+	"gaji", "pembayaran_gaji", "riwayat_gaji", "riwayat_profit", "persentase", "riwayat_saldo", "data_saham", "investor", "vouchers_data", "ketentuan_voucher", "stok_flow", "users", "vipayment", "info_admin", "pin", "keuangan_lengkap", "aset_lain", "kewajiban", "Pengeluaran", "profil", "produk", "riwayat_utama", "margin", "produk_diskon", "keuangan", "operator",
 	"device", "customer", "supplier", "pajak", "riwayat_pajak", "riwayat_penjualan_campuran",
 	"media_bayar", "cadangan_keranjang", "hak_akses", "status_qr", "riwayat_login", "shift",
 	"produk_tingkat", "tingkat_a", "tingkat_b", "validasi_owner", "pengaturan_nota", "riwayat_retur",
@@ -395,8 +397,12 @@ class Database {
 			
 			await this.createTable(cl, "ketentuan_voucher", "id_program TEXT, info_umum TEXT, syarat_klaim TEXT, syarat_guna TEXT");
 			await this.createTable(cl, "vouchers_data", "id_program TEXT, id_voucher TEXT, kode_voucher TEXT, status TEXT, id_pelanggan TEXT, waktu_klaim TEXT, waktu_pakai TEXT");
-			
+			await this.createTable(cl, "gaji", "inisial_code TEXT, nama TEXT, gaji_pokok DOUBLE PRECISION, tanggal_gabung TEXT");
+			await this.createTable(cl, "pembayaran_gaji", "inisial_code TEXT, nama TEXT, pembayaran_terakhir TEXT, gaji_terkumpul DOUBLE PRECISION, gaji_dicairkan DOUBLE PRECISION");
+			await this.createTable(cl, "riwayat_gaji", "inisial_code TEXT, nama TEXT, waktu TEXT, periode_gajian TEXT, total_gaji DOUBLE PRECISION, info_gaji TEXT, catatan TEXT");
+			await this.createIndex(cl, "idx_code", "pembayaran_gaji", "inisial_code");
 			await cl.query("COMMIT");
+			
 		} catch (err) {
 			await cl.query("ROLLBACK");
 			console.error(err.message);
@@ -776,7 +782,7 @@ app.get("/lain", (req,res) => { res.sendFile(path.join(folderHtml, "mylampion.ht
 app.get("/manajemen_keuangan", (req,res) => { res.sendFile(path.join(folderHtml, "manajemen_keuangan.html")); });
 app.get("/transaksi", (req,res) => { res.sendFile(path.join(folderHtml, "transaksi.html")); });
 app.get("/customer", (req,res) => { res.sendFile(path.join(folderHtml, "Customer2.html")); });
-app.get("/gojo", (req,res) => { res.sendFile(path.join(folderHtml, "limitlessGojo.html")); });
+app.get("/shift_and_karyawan", (req,res) => { res.sendFile(path.join(folderHtml, "shift & karyawan.html")); });
 app.get("/tabel_tabel", (req, res) => {
 	res.json(existedTable);
 });
@@ -2266,6 +2272,65 @@ class PostData {
 	constructor(data, req) {
 		this.data = data;
 		this.req = req;
+	}
+	
+	async bayar_gaji() {
+		const d = this.data;
+		const dataBayar = d.data_pembayaran ?? {};
+		const dataStaff = d.data_karyawan ?? {};
+		const client = await pool.connect();
+		try {
+			await client.query("BEGIN");
+			const tanggalGabung = new Date(dataStaff.tanggal_gabung).getDate();
+			const now = new Date();
+			const last = `${now.getFullYear()}-${now.getMonth() + 1}-${tanggalGabung}`;
+			const { rows: [pt] } = await client.query("SELECT pembayaran_terakhir FROM pembayaran_gaji WHERE inisial_code = $1", [dataStaff.inisial_code]);
+			const pembayaranTerakhir = pt?.pembayaran_terakhir ?? dataStaff.tanggal_gabung;
+			const periode = `${pembayaranTerakhir} / ${last}`;
+			
+			await client.query(`
+				INSERT INTO pembayaran_gaji (inisial_code, nama, pembayaran_terakhir, gaji_terkumpul, gaji_dicairkan)
+				VALUES ($1, $2, $3, $4, $5) ON CONFLICT(inisial_code) DO UPDATE SET
+					nama = excluded.nama,
+					pembayaran_terakhir = excluded.pembayaran_terakhir,
+					gaji_terkumpul = COALESCE(pembayaran_gaji.gaji_terkumpul, 0) + COALESCE(excluded.gaji_terkumpul, 0),
+					gaji_dicairkan = COALESCE(pembayaran_gaji.gaji_dicairkan, 0) + COALESCE(excluded.gaji_dicairkan, 0)`, [
+						dataStaff.inisial_code, dataStaff.nama, last, dataBayar.total ?? 0, 0
+					]
+				); // error dibagian sini.
+			await client.query(`
+				INSERT INTO Pengeluaran (waktu, nama, kategori, jumlah, satuan_jumlah, harga, total, keterangan, operator, sumber)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, [
+					await nowStr(), `Pembayaran gaji ${dataStaff.nama}`, "Gaji", 1, "-",
+					dataBayar.total ?? 0, dataBayar.total ?? 0, "Sudah dibayar", d.operator ?? "", d.sumber ?? ""
+				]
+			);
+			await client.query(`
+				INSERT INTO riwayat_gaji (inisial_code, nama, waktu, periode_gajian,
+					total_gaji, info_gaji, catatan)
+				VALUES ($1, $2, $3, $4, $5, $6, $7)`, [
+					dataStaff.inisial_code, dataStaff.nama, await nowStr(), periode,
+					dataBayar.total ?? 0, JSON.stringify(dataBayar), d.catatan ?? "-"
+				]
+			);
+			await client.query("COMMIT");
+			return [{
+				stat: "Berhasil",
+				pesan: `Gaji ${dataStaff.nama} telah dibayarkan`
+			}, 200];
+		} catch (e) { await client.query("ROLLBACK"); return errorReturn(e); }
+		finally { client.release(); }
+	}
+	
+	async edit_nilai_gaji() {
+		const d = this.data;
+		const id = d.id ?? "", nilai = d.nilai ?? 0;
+		try {
+			await pool.query(`UPDATE gaji SET gaji_pokok = $1 WHERE inisial_code = $2`, [nilai, id]);
+			return [{ stat: "Berhasil", pesan: "Pembaruan gaji pokok berhasil" }, 200];
+		} catch (err) {
+			return errorReturn(err);
+		}
 	}
 	
 	async pembagian_dividen() {
@@ -4495,6 +4560,14 @@ class PostData {
 				d.question || "",
 				hashPass(d.answer || "")
 			]);
+			const now = new Date();
+			const gabung = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+			await client.query(`
+				INSERT INTO gaji (inisial_code, nama, gaji_pokok, tanggal_gabung)
+				VALUES ($1, $2, $3, $4)`, [
+					inisialCode, d.nama || "", 0, gabung
+				]
+			);
 			await this.addRiwayat(client, d, "Tambah pengguna baru");
 			const teks = `${inisialCode} ${d.password || ""}`;
 			const qr = makeQr(teks);
@@ -4838,6 +4911,7 @@ class PostData {
 			const { rows: [info] } = await pool.query("SELECT * FROM info_admin");
 			if (!info) return [{ stat: false }, 400];
 			const { rows: [inisialCode] } = await pool.query("SELECT inisial_code, status FROM users WHERE password = $1", [info.password]);
+			if (kosong(inisialCode)) return [{ stat: false }, 400];
 			const ip = getRealIp(this.req);
 			if (ip === info.ip) {
 				if (info.status === 1) return [{ stat: true, nama: info.nama, idCode: inisialCode?.inisial_code, status: inisialCode?.status }, 200]
@@ -5137,7 +5211,62 @@ async function cekStokProduk() {
 		${teks.trimEnd()}`;	
 }
 
+function formatRentangTanggal(waktu1, waktu2) {
+    const selisih = Math.abs(waktu2 - waktu1);
+    if (selisih <= 86400000) return `hari ini`;
+    const hari = selisih / (1000 * 60 * 60 * 24);
+
+    if (hari < 7) {
+        return `${Math.floor(hari)} hari yang lalu`;
+    }
+
+    if (hari < 30) {
+        return `${Math.floor(hari / 7)} minggu yang lalu`;
+    }
+
+    return `${Math.floor(hari / 30)} bulan yang lalu`;
+}
+
+async function cekGajian() {
+	const [gaji,a] = await translator("gaji");
+	const [bayar,b] = await translator("pembayaran_gaji");
+	const infoGaji = gaji?.data ?? [];
+	const pembayaran = bayar?.data ?? [];
+	
+	let teks = [];
+	for (const item of infoGaji) {
+		const tanggalGabung = item.tanggal_gabung;
+		const lastPayment = pembayaran.find(p => p.inisial_code.toLowerCase() === item.inisial_code.toLowerCase())?.pembayaran_terakhir ?? null;
+		const tanggalAcuan = !(kosong(lastPayment)) ? lastPayment : tanggalGabung;
+		const [yyyy, mm, dd] = tanggalAcuan.split("-").map(Number);
+		const tgl = new Date(yyyy, mm - 1, dd);
+		const month = tgl.getMonth() + 1;
+		let nextMonth = month + 1;
+		let year = tgl.getFullYear();
+		if (nextMonth > 12) { nextMonth -= 12; year += 1; }
+		const last = new Date(year, nextMonth, 0).getDate();
+		const lastDay = Math.min(last, tgl.getDate());
+		const jatuhTempo = `${year}-${nextMonth}-${lastDay}`;
+		const now = new Date();
+		const tempo = new Date(jatuhTempo);
+		if (now >= tempo) {
+			teks.push({
+				nama: item.nama,
+				sekarang: now.getTime(),
+				tempo: tempo.getTime()
+			});
+		}
+	}
+	if (teks.length) {
+		let t = "";
+		for (const i of teks) t += `${i.nama} telah gajian sejak ${formatRentangTanggal(i.tempo, i.sekarang)}\n`;
+		penyimpananInfo.pesan = `Informasi staff gajian:\n\n${t}`;
+		penyimpananInfo.id = (penyimpananInfo.id ?? 0) + 1;
+	}
+}
+
 setInterval(cekStokProduk, 120000);
+setInterval(cekGajian, 120000);
 
 app.listen(3000, "0.0.0.0", async () => {
 	await init.setupDatabase();

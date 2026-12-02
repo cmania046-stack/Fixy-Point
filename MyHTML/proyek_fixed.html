@@ -170,18 +170,6 @@ function kenaPajak(harga,status=0,persen=0){
 	} else { return safeFloat(harga); }
 }
 
-function mainkanBeep(frekuensi=2000, durasi=0.15) {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.frequency.value = frekuensi;
-    gain.gain.value = 0.2;
-    osc.start();
-    osc.stop(ctx.currentTime + durasi);
-}
-
 function aktifkanScanner(){
 	scanning = true;
 	const kamera = document.getElementById("scanner");
@@ -7141,7 +7129,6 @@ async function setProfil() {
 	}
 	toko = nama;
 	const labelNama = makeLabel(nama.toUpperCase(), "jdl");
-	//labelNama.style.color = "white";
 	labelNama.style.fontWeight = "600";
 	parent.appendChild(image);
 	parent.appendChild(labelNama);

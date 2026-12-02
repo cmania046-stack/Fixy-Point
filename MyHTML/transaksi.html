@@ -1468,7 +1468,8 @@ class SetupKiri {
 				const inputs = pr2.querySelectorAll("input");
 				if (inputs.length) inputs[0].focus();
 			}
-		});		
+		});
+		this.cari.focus();		
 	}
 	
 	cariProduk(parent, val="") {
@@ -1535,8 +1536,9 @@ class SetupKiri {
 		labelInfo.style.fontSize = "1.3rem";
 		labelInfo.style.color = primary;
 		labelInfo.style.border = "none";
-		
+		inputRekening.focus();
 		inputRekening.onchange = async () => {
+			inputRekening.focus();
 			const info = inputRekening.value.split(" - ");
 			const nama = info[0], bank = info[1];
 			const norek = data.find(
@@ -1726,6 +1728,38 @@ window.onload = async function() {
 	trx.setup();
 	//login.setup();
 };
+
+document.addEventListener("click", (e) => {
+	if (e.target.closest(".lc") && !e.target.closest(".lc-content")) {
+		e.preventDefault();
+		hideWindow();
+	}
+});
+
+document.addEventListener("keydown", (e) => {
+	if (e.ctrlKey && e.key.toLowerCase() === "s") {
+		e.preventDefault();
+		showPopup();
+	} else if (e.ctrlKey && e.key.toLowerCase() === "p") {
+		e.preventDefault();
+		setKir.daftarProduk();
+	} else if (e.ctrlKey && e.key.toLowerCase() === "t") {
+		e.preventDefault();
+		trx.setup();
+	} else if (e.ctrlKey && e.key.toLowerCase() === "k") {
+		e.preventDefault();
+		kalk.setup();
+	} else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "p") {
+		e.preventDefault();
+		setKir.pembayaran();
+	} else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "r") {
+		e.preventDefault();
+		ret.setup();
+	} else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "s") {
+		e.preventDefault();
+		setKir.simpananBaru();
+	}
+});
 
 </script>
 </div>

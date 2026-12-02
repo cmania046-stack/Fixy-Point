@@ -100,11 +100,21 @@ const mapBulan = {
 	10: "Oktober", 11: "November", 12: "Desember"
 }
 
+const mapHari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+
 const html = (strs, ...vals) =>
 	strs.reduce((out, s, i) => out + s + (i < vals.length ? esc(vals[i]) : ""), "");
 //map
 
 //helper functions
+
+function dateFormat(tgl) {
+	const [year, month, date] = tgl.split("-").map(Number);
+	const d = new Date(year, month - 1, date);
+	const day = mapHari[d.getDay()];
+	return `${day}, ${d.getDate()} ${mapBulan[d.getMonth() + 1]} ${d.getFullYear()}`;
+}
+
 function kenaPajak(harga, statusPajak, persenPajak = 0) {
 	const persen = persenPajak || 0;
 	if (statusPajak === 1) {
@@ -118,6 +128,57 @@ function hitungPotonganTingkat(harga, qty, promo, statusPajak, persenPajak) {
 		return (harga * qty - promo) * (1 + persenPajak / 100);
 	}
 	return harga * qty - promo;
+}
+
+function mainkanBeep(frekuensi=2000, durasi=0.15) {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = frekuensi;
+    gain.gain.value = 0.2;
+    osc.start();
+    osc.stop(ctx.currentTime + durasi);
+}
+
+function doubleBeep(frekuensi = 2000, durasi = 0.2) {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    const sekarang = ctx.currentTime;
+
+    osc.frequency.setValueAtTime(frekuensi, sekarang);
+    gain.gain.setValueAtTime(0.2, sekarang);
+    gain.gain.exponentialRampToValueAtTime(0.001, sekarang + durasi);
+
+    osc.start(sekarang);
+    osc.stop(sekarang + durasi);
+
+    const osc2 = ctx.createOscillator();
+    const gain2 = ctx.createGain();
+
+    osc2.connect(gain2);
+    gain2.connect(ctx.destination);
+
+    const mulaiKedua = sekarang + durasi + 0.08;
+
+    osc2.frequency.setValueAtTime(frekuensi * 1.25, mulaiKedua);
+    gain2.gain.setValueAtTime(0.2, mulaiKedua);
+    gain2.gain.exponentialRampToValueAtTime(
+        0.001,
+        mulaiKedua + durasi
+    );
+
+    osc2.start(mulaiKedua);
+    osc2.stop(mulaiKedua + durasi);
+
+    setTimeout(() => ctx.close(), (durasi * 2 + 0.08) * 1000 + 100);
 }
 
 const idInfo = [];
@@ -140,6 +201,7 @@ async function notifikasiPenjualan() {
 	badge.onclick = () => { j.style.display = "none"; }
 	const label = makeLabel(info.pesan, "biasa", j);
 	label.style.color = "white";
+	doubleBeep();
 	setTimeout(() => { document.querySelectorAll(".dropdown-overlay").forEach(item => { item.style.display = "none"; })}, 10000);
 }
 
@@ -153,6 +215,7 @@ function doGrid(fr) {
 function addListener(obj, key, btn, func) {
 	obj.addEventListener(key, (e) => {
 		if (btn.includes(e.key)) {
+			e.preventDefault();
 			func();
 		}
 	});
@@ -605,12 +668,18 @@ function kosong(x) {
   return false;
 }
 
+function clearAllWindow() {
+	document.querySelectorAll(".dropdown-overlay").forEach(item => { item.style.display = "none"; });
+}
+
 async function message(hasil) {
 	let sukses = false, stat = "", pesan = "";
 	if (hasil && Object.keys(hasil).length) {
 		if (hasil.stat.toLowerCase() === "berhasil") sukses = true;
 		stat = hasil.stat;
-		pesan = hasil.pesan ?? hasil.hasil
+		pesan = hasil.pesan ?? hasil.hasil;
+		clearAllWindow();
+		hideWindow();
 	} else {
 		stat = "Gagal";
 		pesan = pesanGagal;

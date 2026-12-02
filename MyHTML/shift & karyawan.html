@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="id">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<title>Manajemen shift dan karyawan</title>
+		<script> let url = "http://localhost:3000/"</script>
+		<script src="helper_function.js"></script>
+		<script src="eruda.js"></script>
+		<script>eruda.init();</script>
+		<link rel="stylesheet" href="style_terang.css">	
+	</head>
+	
+	<body>
+		<div class="atas" id="atas">
+			<h5 class="judul-opsi" id="judul-atas" style="margin-left: 10px;">Admin</h5>
+		</div>
+		<div class="tengah" id="tengah"></div>
+		<div class="bawah" id="bawah"></div>
+		
+		<div class="load-container" style="display: none;">
+			<div class="laptop"></div>
+			<div class="proses" id="proses">Processing...</div>
+		</div>
+		
+		<div class="lc hidden" id="logincontainer">
+			<div class="lc-content"></div>
+		</div>
+		
+		<div id="customModal" class="custom-modal hidden">
+			<div class="custom-modal-content">
+				<h3 id="modalTitle">Judul</h3>
+				<p id="modalMessage">Pesan</p>
+				<input type="text" id="modalInput" placeholder="Masukkan sesuatu..." class="hidden">
+				<div class="modal-actions">
+					<button id="modalBtnOK" class="btn">OK</button>
+					<button id="modalBtnCancel" class="btn btn-cancel">Batal</button>
+				</div>
+			</div>
+		</div>							
+<script>
+
+const tengah = document.getElementById("tengah");
+const judulAtas = document.getElementById("judul-atas");
+let ex = false;
+const berhasil = "✅ Berhasil";
+const gagal = "❌ Gagal";
+const error = "⛔ Error";
+const pesanGagal = "Terjadi kesalahan saat mengunggah data.";
+const confirm = "❓Konfirmasi";
+let user = "Admin";
+let inisialCode = "ADM-81202";
+let idDevice = localStorage.getItem("id_device") ?? "Admin-device-control";
+let formatUang = ["Rp", "kiri", ".", ",", "2"];
+const rootStyle = getComputedStyle(document.documentElement);
+function getStyle(name) { return rootStyle.getPropertyValue(name).trim(); }
+
+const kiriPanel = getStyle("--kiri-panel");
+const primary = getStyle("--primary");
+const primarySoft = getStyle("--primary-soft");
+const kiriBg = getStyle("--kiri-bg");
+const surface = getStyle("--surface");
+
+class User {
+	async simpanEditUser(pengguna) {
+		const hasil = pecahObject(this.entryEdit);
+		if (![hasil.nama, hasil["status"], hasil.pertanyaan, hasil.jawaban].every(Boolean)) {
+			await modalShow(gagal, "Seluruh data harus diisi");
+			return;
+		}
+		const data = {
+			namaLama: pengguna.nama,
+			nama: hasil.nama,
+			status: hasil["status"],
+			pertanyaan: hasil.pertanyaan,
+			jawaban: hasil.jawaban,
+			id: pengguna.inisial_code
+		}
+		if (await modalShow(confirm, "Data telah siap. Upload sekarang?")) {
+			const up = await postDataKedua("edit_user", data);
+			if (await message(up)) { hideWindow(); this.daftarStaff(); }
+		}
+	}
+	
+	async editUser(pengguna) {
+		if (pengguna) {
+			const parent = pembuatJendela();
+
+			const for_entries = [];
+			for (const [key, val] of Object.entries(pengguna)) {
+				if (!["created_at", "password", "id", "inisial", "inisial_code"].includes(key.toLowerCase())) {
+					for_entries.push(
+						[key, "Masukkan " + key.toLowerCase() + " baru", "text"]
+					);
+				}
+			}
+			
+			makeButton("invisible-btn", "Edit data " + pengguna.nama, null, "Pictures/edit.png", parent);
+			const comboStatus = pembuatCombo(parent, "- Pilih status -", [...new Set(this.u.map(p => p.status))]);
+			this.entryEdit = pembuatEntry(parent, for_entries);
+			makeButton("btn", "Simpan", () => this.simpanEditUser(pengguna), null, parent);
+			
+			for (const [key, val] of Object.entries(this.entryEdit)) {
+				val.value = key.toLowerCase() !== "jawaban" ? pengguna[key] : "";
+			}
+			comboStatus.value = pengguna.status;
+			comboStatus.onchange = () => {
+				const teks = comboStatus.value;
+				this.entryEdit.status.value = teks;
+			}
+		}
+	}
+	
+	async simpanPwBaru(info, data){
+		const pw = info["password baru"].value.trim();
+		const kpw = info["konfirmasi password baru"].value.trim();
+		if (!pw || !kpw) return;
+		if (pw !== kpw){ await modalShow(gagal, "Password dan konfirmasi password harus sama"); return; }
+		if (pw.length < 6){ await modalShow(gagal, "Password harus berisi minimal 6 karakter"); return; }
+		
+		const dataKirim = {
+			nama: data.nama,
+			id: data.inisial_code,
+			pw: pw
+		}
+		
+		if (await modalShow(confirm, `Data telah siap. Perbarui password ${data.nama} sekarang?`)) {
+			const hasil = await postDataKedua("perbarui_password", dataKirim);
+			if (await message(hasil)) { hideWindow(); this.daftarStaff(); }
+		}
+	}
+	
+	perbaruiQr(data){
+		const parent = pembuatJendela();
+		makeButton("invisible-btn", "Ganti kata sandi", null, "Pictures/edit.png", parent);
+		const info = pembuatEntry(parent, [
+			["password baru", "Masukkan password baru", "text"],
+			["konfirmasi password baru", "Masukkan konfirmasi password", "text"]
+		]);
+		makeButton("btn", "Simpan", () => this.simpanPwBaru(info, data), null, parent);
+	}
+	
+	async hapusUser(nama) {
+		if (kosong(nama)) {
+			await modalShow(gagal, "Data kosong");
+			return;
+		}
+		if (await modalShow(confirm, "Hapus pengguna sekarang?")) {
+			const data = {
+				id: nama.inisial_code,
+				nama: nama.nama
+			}
+			const hapus = await postDataKedua("hapus_user", data);
+			if (await message(hapus)) this.daftarStaff();
+		}
+	}
+	
+	async daftarStaff() {
+		resetJudul("Daftar staff");
+		this.user = await getData("users");
+		this.u = structuredClone(this.user);
+		
+		this.bawah.innerHTML = "";
+		const atas = makeParent("container-horizontal", this.bawah);
+		const cari = entryMaker("Masukkan nama atau status...", "text", "Pictures/cari.png", atas);
+		const statusCombo = pembuatCombo(atas, "- Pilih status -", [...new Set(this.user.map(p => p.status))]);
+		
+		const bawah = makeParent("container", this.bawah);
+		bawah.style.border = "none";
+		bawah.style.padding = "0";
+		
+		const filtering = () => {
+			const teks = cari.value.trim().toLowerCase();
+			const comboTeks = statusCombo.selectedIndex > 0 ? statusCombo.value.toLowerCase() : "";
+			if (!(kosong(comboTeks))) {
+				this.u = this.user.filter(p =>
+					(p.status ?? "").toLowerCase() === comboTeks &&
+					((p.nama ?? "").toLowerCase().includes(teks) ||
+					(p.status ?? "").toLowerCase().includes(teks)
+					)
+				);
+			} else {
+				this.u = this.user.filter(p =>
+					(p.status ?? "").toLowerCase().includes(teks) ||
+					(p.nama ?? "").toLowerCase().includes(teks)
+				);
+			}
+			this.tampilkanStaff(bawah);
+		}
+		cari.oninput = filtering;
+		statusCombo.onchange = filtering;
+		filtering();
+	}
+	
+	tampilkanStaff(p) {
+		p.innerHTML = "";
+		const tabel = pembuatTabel(
+			p, ["Id", "Inisial code", "Nama", "Status", "Email / Nomor telepon"],
+			["id", "inisial_code", "nama", "status", "email"], this.u.map(p => ({...p, id: String(p.id)})));
+		tabel.forEach((item, i) => {
+			item.onclick = async (e) => {
+				const parent = pembuatJendela();
+				const data = this.u[i];
+				makeButton("invisible-btn", data.nama, null, "Pictures/username.png", parent);
+				const gambar = await takePictures(data.nama + " " + data.inisial_code + ".jpeg", "folder_foto");
+				const img = document.createElement("img");
+				img.src = gambar;
+				img.loading = "lazy";
+				img.className = "image";
+				parent.appendChild(img);
+				
+				const frameBtn = makeParent("container-horizontal",parent);
+				pembuatButtonGambar(frameBtn, [
+					["btns", "Edit", () => this.editUser(data), "Pictures/edit.png"],
+					["btns", "QR baru", () => this.perbaruiQr(data), "Pictures/qr-code.png"],
+					["btns", "Hapus", () => this.hapusUser(data), "Pictures/hapus.png"]
+				]);
+			}
+		});
+	}
+	
+	async daftarPengguna() {
+		if (ex) return; ex = true;
+		try {
+			const hasil = pecahObject(this.entries);
+			const nama = hasil.nama, email = hasil["email/nomor telepon"];
+			const status = hasil.status, pw = hasil.password, kpw = hasil["konfirmasi password"];
+			
+			if (kosong(this.user)) {
+				if (status.toLowerCase() !== "owner") {
+					await modalShow(gagal, "Pendaftaran pengguna pertama kali harus berstatus owner");
+					return;
+				}
+			}
+			if (![nama, email, status, pw, kpw].every(Boolean)) {
+				await modalShow(gagal, "Nama, status, kata sandi, konfirmasi kata sandi wajib diisi");
+				return;
+			}
+			if (pw !== kpw) {
+				await modalShow(gagal, "Kata sandi dan konfirmasi kata sandi harus sama");
+				return;
+			}
+			const users = await getData("users");
+			const sama = users.find(p => p.nama.toLowerCase() === nama.toLowerCase() &&
+				p.email.toLowerCase() === email.toLowerCase());
+			if (sama) {
+				await modalShow(gagal, "Pengguna atas nama " + nama + " telah terdaftar");
+				return;
+			}
+			const dataUnggah = {
+				nama: nama, status: status, email: email,
+				password: pw, question: hasil["pertanyaan keamanan"],
+				answer: hasil.jawaban, operator: user, sumber: idDevice
+			}
+			if (await modalShow(confirm, "Data telah siap. Unggah sekarang?")) {
+				const up = await postDataKedua("tambah_user_baru", dataUnggah);
+				await message(up);
+				resetPop();
+				pengguna.setup();
+			}
+		} finally { ex = false; }
+	}
+	
+	async tambahPengguna() {
+		resetJudul("Tambah staff");
+		this.user = await getData("users");
+		const cont = pembuatJendela();
+		makeButton("invisible-btn", "FORM PENGGUNA BARU", null, "Pictures/edit.png", cont);
+		this.entries = pembuatEntry(cont, [
+			["nama", "Masukkan nama", "text"],
+			["email/nomor telepon", "Masukkan email atau nomor telepon", "email"],
+			["status", "Masukkan status", "text"],
+			["password", "Masukkan kata sandi", "password"],
+			["konfirmasi password", "Masukkan konfirmasi password", "password"],
+			["pertanyaan keamanan", "Masukkan pertanyaan keamanan", "text"],
+			["jawaban", "Masukkan jawaban", "text"]
+		]);
+		makeButton("btn", "Daftar", () => this.daftarPengguna(), null, cont);
+		addListener(this.entries.jawaban, "keydown", ["Enter"], () => this.daftarPengguna());
+	}
+	
+	bayarGaji(data) {
+		clearAllWindow();
+		let infoGaji = { "gaji pokok": data.gaji_pokok, "total": data.gaji_pokok }
+		this.bawah.innerHTML = "";
+		makeButton("invisible-btn", `Formulir gajian ${data.nama}`, null, "Pictures/edit.png", this.bawah);
+		const parent = makeParent("container", this.bawah);
+		parent.style.padding = "0";
+		parent.style.border = "none";
+		const tabel = makeTable(`
+			<tr><th>Aspek</th><th>Value</th></tr>
+		`);
+		parent.appendChild(tabel);
+		const secParent = pembuatField(this.bawah, "Data tambahan");
+		const combo = pembuatCombo(secParent, "- Pilih tipe -", ["Potongan", "Tunjangan"]);
+		const info = pembuatEntry(secParent, [
+			["nama", "Masukkan nama...", "text"],
+			["nilai", "Masukkan nilai...", "number"]
+		]);
+		combo.focus();
+		const prB = makeParent("container-horizontal", this.bawah);
+		const next = makeButton("btn btn-cancel", "Lanjut", null, null, prB);
+		const done = makeButton("btn", "Bayar", () => this.selesaikanPembayaran(infoGaji, data), null, prB);
+		const lanjut = () => {
+			const c = combo.value.toLowerCase();
+			if (c === "- pilih tipe -") return;
+			const nama = info.nama.value.trim();
+			const nilai = safeFloat(info.nilai.value.trim());
+			if (c === "potongan") { infoGaji["total"] -= nilai; }
+			else { infoGaji["total"] += nilai; }
+			infoGaji[nama] = nilai;
+			for (const v of Object.values(info)) v.value = "";
+			combo.value = "- Pilih tipe -";
+			this.tampilkanIsiFormulir(infoGaji, tabel);			
+		}
+		next.onclick = lanjut;
+		info.nilai.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				lanjut();
+			}
+		});
+		this.tampilkanIsiFormulir(infoGaji, tabel);
+	}
+	
+	async selesaikanPembayaran(data, info) {
+		if (await modalShow(confirm, "Data telah siap. Selesaikan pembayaran sekarang?")) {
+			const res = await postDataKedua("bayar_gaji", {
+				data_pembayaran: data,
+				data_karyawan: info,
+				sumber: idDevice,
+				operator: user
+			});
+			if (await message(res)) this.daftarStaff();
+		}
+	}
+	
+	tampilkanIsiFormulir(data, tabel) {
+	    tabel.tBodies[0].innerHTML = "";
+	
+	    const entries = Object.entries(data);
+	    const total = entries.find(([k]) => k.toLowerCase() === "total");
+	    const lainnya = entries.filter(([k]) => k.toLowerCase() !== "total");
+	
+	    for (const [k, v] of [...lainnya, total]) {
+	        const tr = document.createElement("tr");
+	        let teks = ``;
+	
+	        if (k.toLowerCase() !== "total") {
+	            teks += `<td>${capitalize(k)}</td>
+	                <td>${formatMataUang(v)}</td>`;
+	        } else {
+	            teks += `
+	                <td style="color: blue; font-weight: 600;">${capitalize(k)}</td>
+	                <td style="color: blue; font-weight: 600;">${formatMataUang(v)}</td>
+	            `;
+	        }
+	
+	        tr.innerHTML = teks;
+	        tabel.appendChild(tr);
+	    }
+	}
+	
+	async pengaturanGaji() {
+		this.bawah.innerHTML = "";
+		const gaji = await getData("gaji");
+		const pembayaran = await getData("pembayaran_gaji");
+		const parentGaji = pembuatField(this.bawah, "Informasi gaji");
+		if (kosong(gaji)) {
+			const lbl = makeLabel("Informasi gaji belum tersedia", "biasa", parentGaji);
+			lbl.style.color = "red";
+		} else {
+			const tabel = makeTable(`
+				<tr>
+					<th>Id</th>
+					<th>Inisial code</th>
+					<th>Nama</th>
+					<th>Tanggal Gabung</th>
+					<th>Gaji pokok</th>
+					<th>Status gajian</th>
+					<th>Gajian berikutnya</th>
+				</tr>
+			`);
+			parentGaji.appendChild(tabel);
+			for (const item of gaji) {
+				const id = item.inisial_code;
+				const lastPay = pembayaran.find(p => p.inisial_code.toLowerCase() === id.toLowerCase())?.pembayaran_terakhir ?? item.tanggal_gabung;
+				const date = new Date(lastPay);
+				let bulanDepan = date.getMonth() + 2;
+				let tahun = date.getFullYear();
+				if (bulanDepan > 12) {
+					bulanDepan -= 12;
+					tahun += 1;
+				}
+				const tglTempo = `${tahun}-${bulanDepan}-${date.getDate()}`;
+				const statusGajian = (new Date() >= new Date(tglTempo)) ?
+					"‎Sudah gajian" : "Belum gajian";
+				
+				const emo = statusGajian === "‎Sudah gajian" ? "‎✅" : "❌";
+				const tr = document.createElement("tr");
+				tr.innerHTML = `
+					<td>${item.id}</td>
+					<td>${item.inisial_code}</td>
+					<td>${item.nama}</td>
+					<td>${dateFormat(item.tanggal_gabung)}</td>
+					<td>${formatMataUang(item.gaji_pokok)}</td>
+					<td>${emo} ${statusGajian}</td>
+					<td>${dateFormat(tglTempo)}</td>
+				`;
+				tabel.appendChild(tr);
+			}
+		}
+
+		const parentPay = pembuatField(this.bawah, "Informasi pembayaran gaji");
+		if (kosong(pembayaran)) {
+			const lbl = makeLabel("Data pembayaran gaji belum tersedia", "biasa", parentPay);
+			lbl.style.color = "red";
+		} else {
+			const tabelPembayaran = pembuatTabel(
+				parentPay,
+				["Id", "Inisial code", "Nama", "Pembayaran terakhir", "Gaji terkumpul", "Gaji dicairkan"],
+				["id", "inisial_code", "nama", "pembayaran_terakhir", "gaji_terkumpul", "gaji_dicairkan"],
+				pembayaran.map(p => ({...p, id: String(p.id)}))
+			);
+		}
+	}
+	
+	async editGaji(data) {
+		const gajiBaru = await modalShow("Nilai", `Masukkan nilai baru gaji ${data.nama}...`, true);
+		if (kosong(gajiBaru)) return;
+		const nilai = safeFloat(gajiBaru);
+		setTimeout(async () => {
+			if (await modalShow(confirm, `Anda akan memperbarui gaji ${data.nama} senilai ${formatMataUang(nilai)}. Lanjutkan?`)) {
+				const dataKirim = {
+					id: data.inisial_code,
+					nilai: nilai
+				}
+				const res = await postDataKedua("edit_nilai_gaji", dataKirim);
+				if (await message(res)) this.pengaturanGaji();
+			}
+		}, 0);
+	}
+	
+	setup() {
+		tengah.innerHTML = "";
+		const atas = makeParent("container-horizontal", tengah);
+		pembuatButtonGambar(atas, [
+			["invisible-btn", "Staff", () => this.daftarStaff(), "Pictures/staff.png"],
+			["invisible-btn", "Gaji", () => this.pengaturanGaji(), "Pictures/salary.png"]
+		]);
+		this.bawah = makeParent("container", tengah);
+		this.bawah.style.padding = "0";
+		this.bawah.style.border = "none";
+		this.daftarStaff();
+	}
+}
+
+class Preparation {
+	constructor() {
+		this.pengguna = new User();
+	}
+	
+	setBawahButtons() {
+		const parent = document.getElementById("bawah");
+		parent.innerHTML = "";
+		
+		newmakeButton(parent, "btn", "Staff", "Pictures/staff.png", () => this.pengguna.setup());
+		newmakeButton(parent, "btn", "Shift", "Pictures/shift.png", null);
+		this.btnTambah = newmakeButton(parent, "btn", "Tambah", "Pictures/add-user.png", () => this.add());
+		newmakeButton(parent, "btn", "Riwayat", "Pictures/report.png", null);
+		newmakeButton(parent, "btn", "Lainnya", "Pictures/other-menu.png", null);
+		
+		parent.querySelectorAll("button").forEach(item => {
+			item.style.display = "flex";
+			item.style.flexDirection = "column";
+			item.style.border = "none";
+			item.style.background = "transparent";
+			item.style.boxShadow = "none";
+			item.style.justifyContent = "center";
+			item.style.alignItems = "center";
+		});
+	}
+	
+	add() {
+		const p = makeParent("dropdown-overlay");
+		p.style.display = "flex";
+		p.style.flexDirection = "column";
+		p.style.position = "fixed";
+		const rect = this.btnTambah.getBoundingClientRect();
+		p.style.width = `${rect.width}px`;
+		p.style.left = `${rect.left}px`;
+		document.body.appendChild(p);
+		const badge = makeLabel("x", "badge", p);
+		badge.style.right = "10px";
+		badge.style.top = "10px";
+		badge.onclick = () => { p.style.display = "none"; }
+		pembuatButtonGambar(p, [
+			["invisible-btn", "Staff", () => this.pengguna.tambahPengguna(), "Pictures/staff.png"],
+			["invisible-btn", "Shift", null, "Pictures/shift.png"]
+		]);
+		const pRect = p.getBoundingClientRect();	
+		p.style.top = `${rect.top - pRect.height - 0.5}px`;
+	}
+}
+
+const pre = new Preparation();
+window.onload = () => {
+	pre.setBawahButtons();
+}
+
+document.addEventListener("click", (e) => {
+	if (e.target.closest(".lc") && !e.target.closest(".lc-content")) {
+		e.preventDefault();
+		hideWindow();
+	}
+});
+
+document.addEventListener("keydown", (e) => {
+	if (e.key === "F2") {
+		document.querySelectorAll(".dropdown-overlay").forEach(item => {
+			item.style.display = "none";
+		});
+	}
+});
+
+</script>		
+	</body>
+	
+</html>
