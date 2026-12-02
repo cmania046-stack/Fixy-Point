@@ -266,6 +266,7 @@ class User {
 		this.user = await getData("users");
 		const cont = pembuatJendela();
 		makeButton("invisible-btn", "FORM PENGGUNA BARU", null, "Pictures/edit.png", cont);
+		const comboStatus = pembuatCombo(cont, "- Pilih status -", ["Owner", "Admin", "Kasir"]);
 		this.entries = pembuatEntry(cont, [
 			["nama", "Masukkan nama", "text"],
 			["email/nomor telepon", "Masukkan email atau nomor telepon", "email"],
@@ -277,9 +278,18 @@ class User {
 		]);
 		makeButton("btn", "Daftar", () => this.daftarPengguna(), null, cont);
 		addListener(this.entries.jawaban, "keydown", ["Enter"], () => this.daftarPengguna());
+		comboStatus.onchange = () => {
+			const val = comboStatus.value;
+			if (val.toLowerCase() === "- pilih status -") return;
+			this.entries.status.value = val;
+		}
 	}
 	
-	bayarGaji(data) {
+	async bayarGaji(data, status) {
+		if (status.toLowerCase() === "belum gajian") {
+			await modalShow(gagal, `Gaji ${data.nama} belum bisa dibayarkan`);
+			return;
+		}
 		clearAllWindow();
 		let infoGaji = { "gaji pokok": data.gaji_pokok, "total": data.gaji_pokok }
 		this.bawah.innerHTML = "";
@@ -361,6 +371,13 @@ class User {
 	    }
 	}
 	
+	async hapusDataKaryawan(data) {
+		if (await modalShow(gagal, `Anda yakin ingin menghapus ${data.nama}?`)) {
+			const res = await postDataKedua("hapus_karyawan", { data: data });
+			if (await message(res)) this.pengaturanGaji();
+		}
+	}
+	
 	async pengaturanGaji() {
 		this.bawah.innerHTML = "";
 		const gaji = await getData("gaji");
@@ -408,6 +425,14 @@ class User {
 					<td>${dateFormat(tglTempo)}</td>
 				`;
 				tabel.appendChild(tr);
+				tr.onclick = (e) => {
+					const p = makeFlyParent(e);
+					pembuatButtonGambar(p, [
+						["invisible-btn", "Edit nilai gaji", () => this.editGaji(item), "Pictures/edit.png"],
+						["invisible-btn", "Bayar gaji", () => this.bayarGaji(item, statusGajian), "Pictures/banknotes.png"],
+						["invisible-btn", "Hapus", () => this.hapusDataKaryawan(item), "Pictures/hapus.png"]
+					]);
+				}
 			}
 		}
 
@@ -441,12 +466,60 @@ class User {
 		}, 0);
 	}
 	
+	async riwayatGaji() {
+		const data = await getData("riwayat_gaji");
+		this.bawah.innerHTML = "";
+		makeButton("invisible-btn", "Riwayat gaji", () => {}, "Pictures/banknotes.png", this.bawah);
+		const prt = makeParent("frame", this.bawah);
+		
+		if (kosong(data)) {
+			const lbl = makeLabel("Data riwayat gaji belum tersedia", "biasa", this.bawah);
+			lbl.style.color = "red";
+		} else {
+			for (const item of data) {
+				const parent = makeParent("container", prt);
+				parent.style.display = "grid";
+				parent.style.gridTemplateColumns = "repeat(3,1fr)";
+				parent.style.border = "none";
+				parent.style.borderBottom = `2.5px solid ${primary}`;
+				
+				for (const [k,v] of Object.entries(item)) {
+					if (!["created_at", "id", "info_gaji"].includes(k.toLowerCase())) {
+						for (const i of [capitalize(k.replaceAll("_"," ")), ":", formatMataUang(v)])
+							makeLabel(i, "biasa", parent);
+					}
+					if (k.toLowerCase() === "info_gaji") {
+						const val = JSON.parse(v);
+						const lb = makeButton("invisible-btn", "Info gaji", () => {}, "Pictures/kelola_pendaftar.png", parent);
+						lb.style.background = getStyle("--primary-soft");
+						const parentTabel = makeParent("container", parent);
+						parentTabel.style.padding = "0";
+						parentTabel.style.border = "none";
+						for (const pr of [lb, parentTabel]) pr.style.gridColumn = "1/-1";
+						const tabel = makeTable(`
+							<tr><th>Aspek</th><th>Value</th></tr>
+						`);
+						parentTabel.appendChild(tabel);
+						for (const [key, value] of Object.entries(val)) {
+							const tr = document.createElement("tr");
+							tr.innerHTML = `
+								<td>${capitalize(key)}</td><td>${formatMataUang(value)}</td>
+							`;
+							tabel.appendChild(tr);
+						}
+					}
+				}
+			}
+		}
+	}
+	
 	setup() {
 		tengah.innerHTML = "";
 		const atas = makeParent("container-horizontal", tengah);
 		pembuatButtonGambar(atas, [
 			["invisible-btn", "Staff", () => this.daftarStaff(), "Pictures/staff.png"],
-			["invisible-btn", "Gaji", () => this.pengaturanGaji(), "Pictures/salary.png"]
+			["invisible-btn", "Gaji", () => this.pengaturanGaji(), "Pictures/salary.png"],
+			["invisible-btn", "Riwayat gaji", () => this.riwayatGaji(), "Pictures/slip.png"]
 		]);
 		this.bawah = makeParent("container", tengah);
 		this.bawah.style.padding = "0";

@@ -23,6 +23,7 @@ const listTanggal = [
 const listWaktu = ["H:m:s", "H/m/s", "H.m.s", "H:m", "H/m", "H.m"];
 
 const allowedMethods = [
+	"hapus_karyawan",
 	"bayar_gaji",
 	"pembagian_dividen",
 	"hapus_serbaguna_kedua",
@@ -2272,6 +2273,17 @@ class PostData {
 	constructor(data, req) {
 		this.data = data;
 		this.req = req;
+	}
+	
+	async hapus_karyawan() {
+		const data = this.data.data ?? {};
+		try {
+			await pool.query("DELETE FROM gaji WHERE inisial_code = $1", [data.inisial_code]);
+			return [{
+				stat: "Berhasil",
+				pesan: `${data.nama} telah dihapus`
+			}, 200];
+		} catch (e) { return errorReturn(e); }
 	}
 	
 	async bayar_gaji() {
