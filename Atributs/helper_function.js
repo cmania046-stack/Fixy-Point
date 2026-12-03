@@ -994,10 +994,17 @@ function formatMataUang(uang) {
 	}
 }
 
-function setRupiah(inp) {
+async function setRupiah(inp) {
 	const value = safeFloat(inp.value.trim().replaceAll("Rp","").replaceAll(".",""));
 	const nilai = formatMataUang(value);
 	inp.value = nilai;
+}
+
+function moneyMode(input) {
+	input.type = "text";
+	input.inputMode = "numeric";	
+	input.value = "Rp0";
+	input.oninput = () => setRupiah(input);
 }
 
 function newmakeButton(parent, kelas, teks, gambar=null, command=null) {

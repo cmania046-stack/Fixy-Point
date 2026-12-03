@@ -695,7 +695,7 @@ function hitungPotonganTingkat(harga, qty, promo, statusPajak, persenPajak) {
 
 async function catatLog(path, kode) {
 	let warna;
-	if ([200, 304].includes(kode)) { warna = hijau; }
+	if ([200,304].includes(kode)) { warna = reset; }
 	else if ([400,401,404,403,405,408,409,410,413,414,415].includes(kode)) { warna = kuning; }
 	else { warna = merah; }
 	console.log(`${warna}${await nowStr()} - ${path} - ${kode}${reset}`);

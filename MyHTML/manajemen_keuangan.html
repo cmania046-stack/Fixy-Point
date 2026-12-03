@@ -345,7 +345,7 @@ class Investor {
 			["catatan", "Masukkan catatan...", "text"]
 		]);
 		
-		newmakeButton(parent, "btn", "Simpan", null, async () => {
+		const save = async () => {
 			const hasil = pecahObject(info);
 			if (kosong(hasil.nama) ||
 				kosong(hasil.kontak) ||
@@ -359,7 +359,10 @@ class Investor {
 				await message(res);
 				this.setup();
 			}
-		});
+		}
+		makeButton("btn", "Simpan", () => save(), null, parent);
+		info.nama.focus();
+		addListener(info.catatan, "keydown", ["Enter"], save);
 	}
 	
 	async setBawah() {
@@ -423,6 +426,7 @@ class Saham {
 		const opsi = pembuatCombo(p, "- Pilih investor -", names);
 		makeLabel("Modal investasi", "teks", p);
 		const modal = entryMaker("Masukkan jumlah modal...", "text", "Pictures/banknotes.png", p);
+		moneyMode(modal);
 		makeLabel("Keterangan", "teks", p);
 		const ket = entryMaker("Masukkan keterangan...", "text", "Pictures/edit.png", p);
 		const btnSimpan = makeButton("btn", "Simpan", null, null, p);
@@ -448,9 +452,6 @@ class Saham {
 				this.setup()
 			}
 		}
-		modal.value = "Rp0";
-		modal.inputMode = "numeric";
-		modal.oninput = () => setRupiah(modal);
 	}
 	
 	async tambahProporsiSaham(d) {
@@ -586,6 +587,7 @@ class Saham {
 					pt.style.border = "none";
 					pt.style.padding = "0";
 					pt.style.gridColumn = "1/-1";
+					pt.style.borderRadius = "0";
 					const dataPembagian = dn.data ?? [];
 					const header = Object.keys(dataPembagian[0]);
 					pembuatTabel(pt, header.map(k => capitalize(k.replaceAll("_", " "))), header, dataPembagian);
@@ -599,6 +601,7 @@ class Saham {
 		makeButton("invisible-btn", "Pembagian dividen", null, "Pictures/investor.png", p);
 		makeLabel("Nilai keuntungan", "teks", p);
 		const laba = entryMaker("Masukkan nilai keuntungan", "text", "Pictures/banknotes.png", p);
+		moneyMode(laba);
 		makeLabel("Periode", "teks", p);
 		const prd = pembuatCombo(p, "- Pilih periode -", ["1 bulan", "3 bulan", "6 bulan", "12 bulan"]);
 		makeButton("btn", "Lanjut", async () => {
@@ -611,9 +614,6 @@ class Saham {
 				if (await message(res)) this.setup();
 			}
 		}, null, p);
-		laba.value = "Rp0";
-		laba.inputMode = "numeric";
-		laba.oninput = () => setRupiah(laba);
 	}
 	
 	setup() {
@@ -755,6 +755,12 @@ window.onload = async function() {
 	dash.setup();	
 }
 
+document.addEventListener("click", (e) => {
+	if (e.target.closest(".lc") && !e.target.closest(".lc-content")) {
+		e.preventDefault();
+		hideWindow();
+	}
+});
 	
 </script>
 	

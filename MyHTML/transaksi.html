@@ -964,12 +964,20 @@ class Transaksi {
 		this.labelTotal = makeLabel(`Total: ${formatMataUang(forTotal)}`, "jdl", this.kananInfo);
 		this.labelTotal.style.fontSize = "1.3rem";
 		this.labelTotal.style.fontWeight = "700";
-		this.bayarInput = entryMaker("Jumlah pembayaran", "number", "Pictures/banknotes.png", this.kananInfo);
-		makeButton("btn", "Selesai", () => this.transaksiSelesai(), null, this.kananInfo);
-		this.bayarInput.oninput = () => this.hitungKembalian(safeFloat(this.bayarInput.value.trim()));
+		
+		this.bayarInput = entryMaker("Jumlah pembayaran", "text", "Pictures/banknotes.png", this.kananInfo);
+		this.bayarInput.inputMode = "numeric";
+		this.bayarInput.value = "Rp0";
+		this.bayarInput.oninput = () => {
+			const val = safeFloat(this.bayarInput.value.trim().replaceAll("Rp","").replaceAll(".",""));
+			this.bayarInput.value = formatMataUang(val);
+			this.hitungKembalian(safeFloat(this.bayarInput.value.trim().replaceAll("Rp","").replaceAll(".","")));
+		}
 		this.bayarInput.addEventListener("keydown", (e) => {
 			if (e.key === "Enter") this.transaksiSelesai();
 		});
+		
+		makeButton("btn", "Selesai", () => this.transaksiSelesai(), null, this.kananInfo);
 	}
 	
 	async transaksiSelesai() {
@@ -986,7 +994,7 @@ class Transaksi {
 				return;
 			}
 			
-			let bayar = safeFloat(this.bayarInput.value.trim()) + this.sudahBayar;
+			let bayar = safeFloat(this.bayarInput.value.trim().replaceAll("Rp","").replaceAll(".","")) + this.sudahBayar;
 			const ada = this.dataPromo && this.dataPromo.potongan;
 			const dipakai = ada && this.dataPromo.potongan <= this.totalBelanja;
 			if (dipakai) {

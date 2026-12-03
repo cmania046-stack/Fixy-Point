@@ -1106,8 +1106,7 @@ textarea::placeholder {
 	background: var(--surface);
 	font-size: .9rem;
 	font-variant-numeric: tabular-nums;
-	border: 1px solid var(--border);
-	border-radius: var(--radius);
+	border: 1.5px solid var(--border);
 	border-collapse: separate;
 	border-spacing: 0;
 	overflow: auto;
