@@ -1,0 +1,27 @@
+
+struktur gaji:
+	id,
+	inisial_code,
+	nama,
+	gaji_pokok,
+	tanggal_gabung,
+	
+struktur pembayaran_gaji:
+	id,
+	inisial_code,
+	nama,
+	pembayaran_terakhir,
+	gaji terkumpul,
+	gaji dicairkan,
+	
+struktur riwayat_gaji:
+	id,
+	inisial code,
+	nama,
+	waktu,
+	periode_gajian,
+	total_gaji,
+	info_gaji,
+	catatan
+	
+	

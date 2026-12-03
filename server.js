@@ -296,6 +296,7 @@ class Database {
 		try {
 			await this.createTable(cl, "investor", "id_investor TEXT, nama TEXT, alamat TEXT, kontak TEXT, email TEXT, status TEXT, tanggal_gabung TEXT, catatan TEXT, informasi_rekening TEXT");
 			await this.createTable(cl, "data_saham", "id_investor TEXT, nama TEXT, saldo DOUBLE PRECISION, profit DOUBLE PRECISION, tanggal_update TEXT, keterangan TEXT");
+			await this.createIndex(cl, "idx_id_investor", "data_saham", "id_investor");
 			await this.createTable(cl, "riwayat_saldo", "id_investor TEXT, tanggal TEXT, saldo_lama DOUBLE PRECISION, saldo_baru DOUBLE PRECISION, profit_lama DOUBLE PRECISION, profit_baru DOUBLE PRECISION, keterangan TEXT");
 			await this.createTable(cl, "persentase", "persen DOUBLE PRECISION");
 			await this.createTable(cl, "riwayat_profit", "id_profit TEXT, nilai DOUBLE PRECISION, tanggal TEXT, data_pembagian TEXT, potongan_proporsional DOUBLE PRECISION");
@@ -2564,7 +2565,7 @@ class PostData {
 		} catch (e) { await client.query("ROLLBACK"); return errorReturn(e); }
 		finally { client.release(); }
 	}
-
+	
 	async terbitkan_saham() {
 		const d = this.data;
 		const investor = (d.investor ?? "").split(" - ");
@@ -2573,52 +2574,34 @@ class PostData {
 		const client = await poolInvest.connect();
 		try {
 			await client.query("BEGIN");
-	
-			const { rows: [data = {}] } = await client.query(
-				"SELECT id, saldo, profit FROM data_saham WHERE id_investor = $1", [id]
-			);
-			const saldoTerakhir = data.saldo ?? 0;
-			const profit = data.profit ?? 0;
-			const saldoBaru = saldoTerakhir + modal;
-	
+			const { rows: [data = {}] } = await client.query("SELECT saldo, profit FROM data_saham WHERE id_investor = $1", [id]);
+			const ls = data.saldo ?? 0;
+			const lp = data.profit ?? 0;
+			const ns = ls + modal;
+			
 			await client.query(`
-				INSERT INTO data_saham (
-					id, id_investor, nama, saldo, profit,
-					tanggal_update, keterangan
-				) VALUES (
-					COALESCE($1::int, nextval(pg_get_serial_sequence('data_saham', 'id'))),
-					$2, $3, $4, $5, $6, $7
-				)
-				ON CONFLICT(id) DO UPDATE SET
-					id_investor = excluded.id_investor,
+				INSERT INTO data_saham (id_investor, nama, saldo, profit, tanggal_update, keterangan)
+				VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT(id_investor) DO UPDATE SET
 					nama = excluded.nama,
-					saldo = excluded.saldo,
-					profit = excluded.profit,
+					saldo = COALESCE(data_saham.saldo, 0) + COALESCE(excluded.saldo, 0),
+					profit = COALESCE(data_saham.profit, 0) + COALESCE(excluded.profit, 0),
 					tanggal_update = excluded.tanggal_update,
-					keterangan = excluded.keterangan
-				`, [
-					data.id ?? null, id, nama, saldoBaru, 0,
-					await nowStr(), d.keterangan ?? ""
+					keterangan = excluded.keterangan`, [
+					id, nama, modal, 0, await nowStr(), d.keterangan ?? ""
 				]
 			);
-	
+			
 			await client.query(`
 				INSERT INTO riwayat_saldo (
 					id_investor, tanggal, saldo_lama, saldo_baru,
 					profit_lama, profit_baru, keterangan
 				) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [
-					id, await nowStr(), saldoTerakhir, saldoBaru,
-					profit, profit, "Penerbitan saham baru"
+					id, await nowStr(), ls, ns,
+					lp, lp, "Penerbitan saham baru"
 				]
 			);
 			
-			await client.query(`
-				UPDATE investor SET status = $1
-				WHERE id_investor = $2`, [
-					"active", id
-				]
-			);
-	
+			await client.query(`UPDATE investor SET status = $1 WHERE id_investor = $2`, ["active", id]);
 			await client.query("COMMIT");
 			return [{
 				stat: "Berhasil",
@@ -2629,7 +2612,7 @@ class PostData {
 			return errorReturn(err);
 		} finally { client.release(); }
 	}
-	
+
 	async tambah_investor() {
 		const d = this.data;
 		try {

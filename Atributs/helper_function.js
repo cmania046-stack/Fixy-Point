@@ -994,6 +994,12 @@ function formatMataUang(uang) {
 	}
 }
 
+function setRupiah(inp) {
+	const value = safeFloat(inp.value.trim().replaceAll("Rp","").replaceAll(".",""));
+	const nilai = formatMataUang(value);
+	inp.value = nilai;
+}
+
 function newmakeButton(parent, kelas, teks, gambar=null, command=null) {
 	const btn = document.createElement("button");
 	btn.className = kelas;
