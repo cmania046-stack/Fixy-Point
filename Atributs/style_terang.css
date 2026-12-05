@@ -1616,6 +1616,11 @@ textarea::placeholder {
 		--state-hover: #1F2D3C;
 		--state-press: #28394B;
 	}
+	
+		.atas, .tt, .greet, .judul-opsi, .store-name,
+	#kiri .invisible-btn, .sub button {
+		color: var(--bar-text);
+	}
 
 	.icon,
 	button img {

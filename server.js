@@ -23,11 +23,12 @@ const listTanggal = [
 const listWaktu = ["H:m:s", "H/m/s", "H.m.s", "H:m", "H/m", "H.m"];
 
 const allowedMethods = [
+	"alihkan_saham",
+	"edit_investor",
 	"hapus_karyawan",
 	"bayar_gaji",
 	"pembagian_dividen",
 	"hapus_serbaguna_kedua",
-	"hapus_saham",
 	"perbarui_persentase",
 	"tarik_profit",
 	"tambah_proporsi_saham",
@@ -2276,6 +2277,94 @@ class PostData {
 		this.req = req;
 	}
 	
+	async alihkan_saham() {
+		const d = this.data;
+		const fromId = d.id_pemilik ?? "";
+		const toId = d.id_penerima ?? "";
+		if (fromId.toLowerCase() === toId.toLowerCase()) return [{
+			stat: "Gagal",
+			pesan: "Perpindahan kepemilikan saham wajib dilakukan ke pemilik saham berbeda"
+		}, 400];
+		const value = d.nilai ?? 0;
+		if (value <= 0) return [{
+			stat: "Gagal",
+			pesan: "Nilai saldo yang ditetapkan tidak valid"
+		}, 400];
+		const tanggal = await nowStr();
+		const client = await poolInvest.connect();
+		try {
+			await client.query("BEGIN");
+			const cek = await client.query(`
+			    SELECT id_investor, saldo
+			    FROM data_saham
+			    WHERE id_investor IN ($1, $2)
+			    ORDER BY id_investor
+			    FOR UPDATE
+			`, [fromId, toId]);
+			
+			if (cek.rowCount !== 2) throw new Error("Data investor tidak lengkap");
+			const pemilik = cek.rows.find(
+			    x => x.id_investor === fromId
+			);
+			
+			if (Number(pemilik.saldo) < value) throw new Error("Saldo investor tidak mencukupi");
+			
+			for (const [id, val] of [
+				[fromId, -value], [toId, value]
+			]) {
+				await client.query(`
+					INSERT INTO riwayat_saldo (
+						id_investor, tanggal, saldo_lama, saldo_baru,
+						profit_lama, profit_baru, keterangan
+					) VALUES ($1, $2,
+						(SELECT saldo FROM data_saham WHERE id_investor = $3),
+						((SELECT saldo FROM data_saham WHERE id_investor = $4) + $5),
+						(SELECT profit FROM data_saham WHERE id_investor = $6),
+						(SELECT profit FROM data_saham WHERE id_investor = $7),
+						$8
+					)`, [
+						id, tanggal, id, id, val, id, id, "Peralihan kepemilikan proporsi saham"
+					]
+				);
+			}
+			
+			await client.query(`
+				UPDATE data_saham ds
+				SET saldo = ds.saldo + CASE
+					WHEN ds.id_investor = $1 THEN -$3::numeric
+					WHEN ds.id_investor = $2 THEN  $3::numeric
+				END
+				WHERE ds.id_investor IN ($1, $2)`, [fromId, toId, value]
+			);
+			await client.query("COMMIT");
+			return [{
+				stat: "Berhasil",
+				pesan: "Peralihan kepemilikan saham selesai"
+			}, 200];
+		} catch (e) { await client.query("ROLLBACK"); return errorReturn(e); }
+		finally { client.release(); }
+	}
+	
+	async edit_investor() {
+		const d = this.data;
+		const data = d.data ?? {};
+		const id = d.id ?? "";
+		let keys = "";
+		try {
+			const obj = Object.keys(data);
+			const val = Object.values(data);
+			val.push(id);
+			obj.forEach((item,i) => {
+				keys += i < (obj.length - 1) ? `${item} = $${i+1}, ` : `${item} = $${i+1} WHERE id_investor = $${i+2}`;
+			});
+			await poolInvest.query(`UPDATE investor SET ${keys}`, val);
+			return [{
+				stat: "Berhasil",
+				pesan: `Investor ${data.nama} telah diperbarui`
+			}, 200];
+		} catch (e) { return errorReturn(e); }
+	}
+	
 	async hapus_karyawan() {
 		const data = this.data.data ?? {};
 		try {
@@ -2400,7 +2489,7 @@ class PostData {
 					) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [
 						item.id, now, item.saldo_lama,
 						item.saldo_baru, item.profit_lama, item.profit_baru,
-						`Pembagian dividen tanggal ${now}`
+						`Pembagian dividen`
 					]
 				);
 				await client.query(`
@@ -2452,22 +2541,6 @@ class PostData {
 		finally { client.release(); }
 	}
 	
-	async hapus_saham() {
-		const id_investor = this.data.id ?? "";
-		const client = await poolInvest.connect();
-		try {
-			await client.query("BEGIN");
-			await client.query("DELETE FROM data_saham WHERE id_investor = $1", [id_investor]);
-			await client.query("UPDATE investor SET status = 'non-active' WHERE id_investor = $1", [id_investor]);
-			await client.query("COMMIT");
-			return [{
-				stat: "Berhasil",
-				pesan: `Saham milik ${id_investor} telah dihapus`
-			}, 200];
-		} catch (e) { await client.query("ROLLBACK"); return errorReturn(e); }
-		finally { client.release(); }
-	}
-
 	async perbarui_persentase() {
 		const p = this.data.persen ?? 0;
 		try {

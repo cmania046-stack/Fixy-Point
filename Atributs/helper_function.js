@@ -108,6 +108,15 @@ const html = (strs, ...vals) =>
 
 //helper functions
 
+function esc(teks) {
+    return String(teks)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+}
+
 function dateFormat(tgl) {
 	const [year, month, date] = tgl.split("-").map(Number);
 	const d = new Date(year, month - 1, date);
@@ -695,6 +704,7 @@ function makeWindow() {
 }
 
 function pembuatJendela() {
+	clearAllWindow();
 	makeWindow();
 	const wadah = document.querySelector(".lc-content");
 	wadah.style.position = "relative";
@@ -1005,6 +1015,7 @@ function moneyMode(input) {
 	input.inputMode = "numeric";	
 	input.value = "Rp0";
 	input.oninput = () => setRupiah(input);
+	input.focus();
 }
 
 function newmakeButton(parent, kelas, teks, gambar=null, command=null) {

@@ -64,6 +64,7 @@ const primary = rootStyle.getPropertyValue("--primary").trim();
 const primarySoft = rootStyle.getPropertyValue("--primary-soft").trim();
 const kiriBg = rootStyle.getPropertyValue("--kiri-bg").trim();
 const border = rootStyle.getPropertyValue("--border").trim();
+Chart.defaults.color = rootStyle.getPropertyValue("--text").trim();
 
 const judulAtas = document.getElementById("judul-atas");
 judulAtas.style.marginLeft = "10px";
@@ -306,7 +307,7 @@ class Dashboard {
 		bawah.appendChild(tabel);
 		for (const item of this.dataSaham) {
 			const tr = document.createElement("tr");
-			tr.innerHTML = `
+			tr.innerHTML = html`
 				<td>${item.id_investor}</td>
 				<td>${item.nama}</td>
 				<td>${formatMataUang(item.saldo)}</td>
@@ -388,7 +389,7 @@ class Investor {
 			this.bawah.appendChild(tabel);
 			for (const item of data) {
 				const tr = document.createElement("tr");
-				tr.innerHTML = `
+				tr.innerHTML = html`
 					<td>${item.id_investor}</td>
 					<td>${item.nama}</td>
 					<td>${item.alamat}</td>
@@ -400,8 +401,66 @@ class Investor {
 					<td>${item.status}</td>
 				`;
 				tabel.appendChild(tr);
+				tr.onclick = (e) => {
+					const parent = makeFlyParent(e);
+					pembuatButtonGambar(parent, [
+						["invisible-btn", "Edit", () => this.editInvestor(item), "Pictures/edit.png"],
+						["invisible-btn", "Hapus", () => this.hapusInvestor(item), "Pictures/hapus.png"]
+					]);
+				}
 			}
 		}
+	}
+	
+	async hapusInvestor(item) {
+		if (await modalShow(confirm, `Hapus investor ${item.nama} sekarang?`))
+			if (await message(await postDataKedua("hapus_serbaguna_kedua", {
+				pool: "poolInvest",
+				key: "id_investor",
+				tabel: "investor",
+				data: [item.id_investor]
+			}))) this.setup();
+	}
+	
+	editInvestor(item) {
+		clearAllWindow();
+		const p = pembuatJendela();
+		makeButton("invisible-btn", "Edit investor", null, "Pictures/edit.png", p);
+		const infoInput = {};
+		for (const [k,v] of Object.entries(item)) {
+			const key = capitalize(k.replaceAll("_"," "));
+			if (!["id", "id_investor", "status", "tanggal_gabung", "created_at", "catatan"].includes(k.toLowerCase())) {
+				makeLabel(key, "teks", p);
+				const inp = makeEntry(`Masukkan ${key} baru...`, "text", p);
+				inp.value = v;
+				infoInput[k] = inp;
+			}
+			if (k.toLowerCase() === "catatan") {
+				makeLabel(key, "teks", p);
+				const inp = document.createElement("textarea");
+				inp.className = "entry";
+				inp.rows = "5";
+				inp.value = v;
+				infoInput[k] = inp;
+				p.appendChild(inp);
+			}
+		}
+		
+		const lanjut = async () => {
+			const h = pecahObject(infoInput);
+			const dataKirim = {
+				data: h, id: item.id_investor
+			}
+			if (await modalShow(confirm, `Data telah siap. Perbarui ${item.nama} sekarang?`)) {
+				if (await message(await postDataKedua("edit_investor", dataKirim))) this.setup();
+			}
+		}
+		const ent = Object.values(infoInput);
+		ent[0].focus();
+		ent.at(-1).addEventListener("keydown", (e) => {
+			if (e.key === "Enter") { e.preventDefault(); lanjut(); }
+		});
+		makeButton("btn", "Simpan", () => lanjut(), null, p);
 	}
 	
 	setup() {
@@ -455,20 +514,29 @@ class Saham {
 	}
 	
 	async tambahProporsiSaham(d) {
-		const tambahan = await modalShow("Tambahan nilai", `Masukkan tambahan nilai saham untuk ${d.nama}`, true);
-		if (!tambahan) return;
-		const t = safeFloat(tambahan);
-		setTimeout(async () => {
-			const dataTambah = {
-				tambahan: t,
-				data: d
+		const p = pembuatJendela();
+		makeButton("invisible-btn", "Tambah nilai saham", () => {}, "Pictures/banknotes.png", p);
+		const info = makeLabel("Dana penambahan nilai saham diambil dari profit investasi yang tersedia dari investor. Proses ini akan mengurangi nilai profit", "biasa", p);
+		info.style.color = "green";
+		
+		makeLabel("Nilai tambahan", "teks", p);
+		const inpNilai = entryMaker("Masukkan nilai...", "text", "Pictures/banknotes.png", p); moneyMode(inpNilai);
+		
+		const lanjut = async () => {
+			const t = safeFloat(inpNilai.value.trim().replaceAll("Rp","").replaceAll(".",""));
+			if (t <= 0) return;
+			if (t > d.profit) {
+				await modalShow(gagal, "Profit tidak mencukupi");
+				return;
 			}
+			const dataTambah = { tambahan: t, data: d }
 			if (await modalShow(confirm, "Data telah siap. Simpan sekarang?")) {
-				const res = await postDataKedua("tambah_proporsi_saham", dataTambah);
-				await message(res);
-				this.setup();
+				if (await message(await postDataKedua("tambah_proporsi_saham", dataTambah))) this.setup();
 			}
-		}, 0);
+		}
+		
+		makeButton("btn", "Simpan", () => lanjut(), null, p);
+		addListener(inpNilai, "keydown", ["Enter"], lanjut);
 	}
 	
 	async cairkanProfit(d) {
@@ -476,28 +544,79 @@ class Saham {
 			await modalShow(gagal, `Profit yang dimiliki oleh ${d.nama} belum bisa dicairkan`);
 			return;
 		}
-		const nilai = await modalShow("Jumlah", "Masukkan jumlah yang akan ditarik...", true);
-		if (!nilai) return;
-		const nilaiTarik = safeFloat(nilai);
-		const data = {
-			nilai: nilaiTarik,
-			data: d
-		}
-		setTimeout(async () => {
-			if (await modalShow(confirm, `Anda akan menarik profit milik ${d.nama} senilai ${formatMataUang(nilaiTarik)}. Lanjutkan?`)) {
-				const res = await postDataKedua("tarik_profit", data);
-				await message(res);
-				this.setup();
+		const p = pembuatJendela();
+		makeButton("invisible-btn", "Pencairan profit", () => {}, "Pictures/banknotes.png", p);
+		const info = makeLabel("Pencairan profit ke rekening investor atau pembayaran tunai.", "biasa", p);
+		info.style.color = "green";
+		makeLabel("Nilai profit", "teks", p);
+		const inpCair = entryMaker("Masukkan nilai...", "text", "Pictures/banknotes.png", p); moneyMode(inpCair);
+		
+		const lanjut = async () => {
+			const nilaiTarik = safeFloat(inpCair.value.trim().replaceAll("Rp","").replaceAll(".",""));
+			if (nilaiTarik <= 0) return;
+			if (nilaiTarik > d.profit) {
+				await modalShow(gagal, "Profit tidak cukup");
+				return;
 			}
-		}, 0);
+			const data = { data: d, nilai: nilaiTarik }
+			if (await modalShow(confirm, `Anda akan menarik profit milik ${d.nama} senilai ${formatMataUang(nilaiTarik)}?`)) {
+				if (await message(await postDataKedua("tarik_profit", data))) this.setup();
+			}
+		}
+		
+		makeButton("btn", "Lanjut", () => lanjut(), null, p);
+		addListener(inpCair, "keydown", ["Enter"], lanjut);
 	}
 	
-	async hapusSaham(data) {
-		if (await modalShow(confirm, `Hapus saham ${data.nama} sekarang?`)) {
-			const res = await postDataKedua("hapus_saham", { id: data.id_investor });
-			await message(res);
-			this.setup();
+	async alihkanSaham(d) {
+		if (d.saldo <= 0) {
+			await modalShow(gagal, `${d.nama} belum memiliki nilai aset saham`);
+			return;
 		}
+		const inv = await getData("investor");
+		const p = pembuatJendela();
+		makeButton("invisible-btn", "Pengalihan aset saham", ()=>{}, "Pictures/edit.png", p);
+		const info = makeLabel("Proporsi kepemilikan saham akan dikurangi dari pihak pertama dan dialihkan ke pihak kedua. Proses melibatkan saldo setiap pihak. Pembagian dividen akan mengikuti persentase baru.", "biasa", p);
+		info.style.color = "green";
+		const prt = pembuatField(p, "Pihak pertama");
+		const prt2 = makeParent("container", prt); doGrid(prt2);
+		for (const [k,v] of [
+			["Nama", d.nama], ["Saldo", formatMataUang(d.saldo)]
+		]) {makeLabel(k, "biasa", prt2); makeLabel(":","biasa",prt2); makeLabel(v,"biasa",prt2);}
+		
+		makeLabel("Pilih pihak kedua", "teks", p);
+		const investor = pembuatCombo(p, "- Pilih investor -", [...new Set(inv.map(p => `${p.id_investor} - ${p.nama}`))]);
+		makeLabel("Nilai saham", "teks", p);
+		const nilai = entryMaker("Masukkan nilai saldo...", "text", "Pictures/banknotes.png", p); moneyMode(nilai);
+		const lanjut = async () => {
+			const val = safeFloat(nilai.value.trim().replaceAll("Rp","").replaceAll(".",""));
+			if (val > d.saldo) {
+				await modalShow(gagal, `Saldo ${d.nama} tidak cukup`);
+				return;
+			}
+			const penerima = investor.value;
+			if (penerima.toLowerCase() === "- pilih investor -") {
+				await modalShow(gagal, "Silahkan pilih pihak kedua terlebih dahulu");
+				return;
+			}
+			const spl = penerima.split(" - ");
+			const id = spl[0], nama = spl[1];
+			if (id.toLowerCase() === d.id_investor.toLowerCase()) {
+				await modalShow(gagal, "Tidak bisa mengalihkan saham kepada orang yang sama");
+				return;
+			}
+			const dataKirim = {
+				id_pemilik: d.id_investor,
+				id_penerima: id,
+				nilai: val,
+			}
+			if (await modalShow(confirm, `Anda akan mengalihkan saham senilai ${formatMataUang(val)} dari ${d.nama} kepada ${nama}. Lanjutkan?`)) {
+				if (await message(await postDataKedua("alihkan_saham", dataKirim))) this.setup();
+			}
+		}
+		
+		makeButton("btn", "Simpan", () => lanjut(), null, p);
+		addListener(nilai, "keydown", ["Enter"], lanjut);
 	}
 	
 	async tampilkanSaham() {
@@ -527,7 +646,7 @@ class Saham {
 	    	values.push(persen);
 	    
 	        const tr = document.createElement("tr");
-	        tr.innerHTML = `
+	        tr.innerHTML = html`
 	        	<td>${item.id_investor}</td>
 	        	<td>${item.nama}</td>
 	        	<td>${formatMataUang(item.saldo)}</td>
@@ -539,7 +658,7 @@ class Saham {
 	        	pembuatButtonGambar(p, [
 	        		["invisible-btn", "Tambah proporsi saham", () => this.tambahProporsiSaham(item), "Pictures/add.png"],
 	        		["invisible-btn", "Cairkan profit", () => this.cairkanProfit(item), "Pictures/banknotes.png"],
-	        		["invisible-btn", "Hapus saham", () => this.hapusSaham(item), "Pictures/hapus.png"]
+	        		["invisible-btn", "Alihkan saham", () => this.alihkanSaham(item), "Pictures/hapus.png"]
 	        	]);
 	        	
 	        }
@@ -555,20 +674,10 @@ class Saham {
 	    );
 	}
 	
-	async riwayat(tabel) {
-		this.atas.innerHTML = "";
-		const data = await getData(tabel);
-		if (!data.length) {
-			const label = makeLabel(`${tabel.replaceAll("_"," ")} tidak tersedia`, "biasa", this.atas);
-			label.style.color = "red";
-			return;
-		}
-		const prt = makeParent("frame", this.atas);
-		prt.style.border = "none";
-		prt.style.padding = "0";
+	tampilkanRiwayat(parent, data) {
+		parent.innerHTML = "";
 		for (const item of data) {
-			const prt2 = makeParent("container", prt); doGrid(prt2);
-			prt2.style.border = `2.5px solid ${primary}`;
+			const prt2 = makeParent("container", parent); doGrid(prt2);
 			for (const [key, value] of Object.entries(item)) {
 				if (!["created_at", "id", "data_pembagian"].includes(key.toLowerCase())) {
 					let val = [
@@ -596,6 +705,43 @@ class Saham {
 		}
 	}
 	
+	async riwayat(tabel) {
+		this.atas.innerHTML = "";
+		const atas = makeParent("container-horizontal", this.atas);
+		const bawah = makeParent("frame", this.atas);
+		for (const i of [atas, bawah]) {
+			i.style.border = "none";
+			i.style.padding = "0";
+		}
+		
+		this.dataRiwayat = await getData(tabel);
+		let dataTampil = this.dataRiwayat;
+		const filter = (obj) => {
+			dataTampil = [];
+			const [yyyy, mm, dd] = obj.split("-");
+			for (const item of this.dataRiwayat) {
+				const tgl = item.tanggal.split(" ")[0];
+				const [d, m, y] = tgl.split("/");
+				if (new Date(y,m-1,d).getTime() === new Date(yyyy,mm-1,dd).getTime()) dataTampil.push(item);
+			}
+			this.tampilkanRiwayat(bawah, dataTampil);
+		}
+		if (tabel.toLowerCase() === "riwayat_saldo") {
+			const opsiKeterangan = pembuatCombo(atas, "- Keterangan -", [...new Set(this.dataRiwayat.map(p => p.keterangan))]);
+			const tgl = makeEntry("", "date", atas);
+			opsiKeterangan.onchange = () => {
+				const val = opsiKeterangan.value.toLowerCase();
+				dataTampil = this.dataRiwayat.filter(p => p.keterangan.toLowerCase() === val);
+				this.tampilkanRiwayat(bawah, dataTampil);
+			}
+			tgl.onchange = () => filter(tgl.value)
+		} else {
+			const tgl = makeEntry("", "date", atas);
+			tgl.onchange = () => filter(tgl.value);
+		}
+		this.tampilkanRiwayat(bawah, dataTampil);
+	}
+
 	async tambahPembagian() {
 		const p = pembuatJendela();
 		makeButton("invisible-btn", "Pembagian dividen", null, "Pictures/investor.png", p);
