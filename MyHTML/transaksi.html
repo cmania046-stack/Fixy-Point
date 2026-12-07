@@ -116,14 +116,9 @@ async function reedem(kode, krj) {
 	return null;
 }
 
-async function cekVoucher(parent, keranjang, totalBelanja, totalQty, nama, kontak) {
-	const ketentuan = await getData("ketentuan_voucher");
-	const voucher = await getData("vouchers_data");
-	const cs = await getData("customer");
-	
+function cekVoucher(ketentuan, voucher, cs, keranjang, totalBelanja, totalQty, nama, kontak) {
 	const sekarang = new Date();
 	let vc = {};
-	makeLabel("Dari daftar belanja Anda. Anda bisa mendapatkan salah satu dari voucher dibawah!", "teks", parent);
 	for (const item of ketentuan) {
 		const infoUmum = JSON.parse(item.info_umum);
 		const syaratKlaim = JSON.parse(item.syarat_klaim);
@@ -158,14 +153,31 @@ async function cekVoucher(parent, keranjang, totalBelanja, totalQty, nama, konta
 				}
 			}
 			
-			if (lolos && lolosKedua) {
-				parent.classList.remove("hidden");
-				const cek = makeCekbox(parent, infoUmum.nama + " - " + infoUmum.nilai);
-				vc[item.id_program] = cek;
-			}
+			if (lolos && lolosKedua) vc[item.id_program] = infoUmum.nama + " - " + infoUmum.nilai;
 		}
 	}
-	return vc;
+	if (kosong(vc)) return;
+	let forReturn = {};
+	document.querySelectorAll(".dropdown-overlay").forEach(item => {
+		item.classList.add("hidden");
+	});
+	const parent = makeParent("dropdown-overlay");
+	parent.style.display = "flex";
+	parent.style.flexDirection = "column";
+	parent.style.left = "20px";
+	parent.style.top = "100px";
+	document.body.appendChild(parent);
+	
+	const badge = makeLabel("x", "badge", parent);
+	badge.style.right = "5px";
+	badge.style.top = "5px";
+	badge.onclick = () => { parent.style.display = "none"; }
+	makeLabel("Dari daftar belanja Anda. Anda bisa mendapatkan salah satu dari voucher dibawah!", "teks", parent);
+	for (const [k, v] of Object.entries(vc)) {
+		const cek = makeCekTrx(parent, v);
+		forReturn[k] = cek;
+	}
+	return !(kosong(forReturn)) ? forReturn : null;
 }
 
 function showPopup() {
@@ -336,6 +348,7 @@ class Login {
 				user = hasil.nama;
 				inisialCode = hasil.id;
 				status = hasil.status;
+				await prepareIdDevice();
 				setKir.setup();
 				trx.setup();
 			} else {
@@ -515,27 +528,13 @@ class Transaksi {
 	
 	async tambahkanSecondKeranjang() {
 		this.dataPromo = null;
-		try {
-			const hasilValidasi = await fetch(url + "tambahkan_second_keranjang", {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-				},
-				body: JSON.stringify(keranjang)
-			});
-			const result = await hasilValidasi.json();
-			this.totalBelanja = result.total;
-			secondKeranjang = result.data || [];
-			this.setLabelTotal();
-			this.lihatKeranjang();
-		} catch (err) {
-			this.operasiSecondKeranjang(); //penanda
-			this.totalBelanja = secondKeranjang.reduce((sum, a) => sum + a.subtotal_jual, 0);
-			this.setLabelTotal();
-			this.lihatKeranjang(); 
-		}
+		this.operasiSecondKeranjang();
+		this.totalBelanja = secondKeranjang.reduce((sum, a) => sum + a.subtotal_jual, 0);
+		this.setLabelTotal();
+		this.periksaVoucher();
+		this.lihatKeranjang();
 	}
-	
+
 	getInfoPajak() { return [this.pajak[0]?.aktif ?? 0, this.pajak[0]?.persen ?? 0]; }
 	
 	operasiSecondKeranjang() {
@@ -1107,22 +1106,12 @@ class Transaksi {
 		const reedemFr = makeParent("container-horizontal", this.kiriInfo);
 		const kodeInput = entryMaker("Masukkan kode voucher...", "text", "Pictures/voucher.png", reedemFr);
 		makeButton("btn", "Reedem", () => this.reedemVoucher(kodeInput.value.trim()), null, reedemFr);
-		makeButton("btn", "Cek", () => this.periksaVoucher(), null, reedemFr);
 		reedemFr.style.flexWrap = "nowrap";
 		reedemFr.style.border = "none";
 		reedemFr.style.padding = "3px";
 		const ikon = this.kiriInfo.querySelector("img");
 		ikon.style.background = primary;
 		ikon.style.borderRadius = "10px";
-	}
-	
-	async periksaVoucher() {
-		const wadah = pembuatJendela();
-		const totalQty = secondKeranjang.reduce((sum, b) => sum + b.qty_asli,0);
-		this.voc = await cekVoucher(
-			wadah, secondKeranjang, this.totalBelanja,
-			totalQty, this.infoPembeli["nama pembeli"], this.infoPembeli["nomor telepon"]
-		);
 	}
 	
 	generateNoTrans() {
@@ -1142,6 +1131,19 @@ class Transaksi {
 	
 	getNoTrans() { return this.noTrans; }
 	
+	periksaVoucher() {
+		this.voc = cekVoucher(
+			this.ketentuanData,
+			this.voucherData,
+			this.csData,
+			secondKeranjang,
+			secondKeranjang.reduce((sum, b) => sum + b.subtotal_jual,0),
+			secondKeranjang.reduce((sum, b) => sum + b.qty_asli,0),
+			this.infoPembeli["nama pembeli"],
+			this.infoPembeli["nomor telepon"]
+		);
+	}
+	
 	async setup() {
 		this.produk = await getData("produk", true);
 		this.pajak = await getData("pajak", true);
@@ -1149,6 +1151,10 @@ class Transaksi {
 		this.A = await getData("tingkat_a", true);
 		this.B = await getData("tingkat_b", true);
 		this.diskon = await getData("produk_diskon", true);
+		
+		this.ketentuanData = await getData("ketentuan_voucher", true);
+		this.voucherData = await getData("vouchers_data", true);
+		this.csData = await getData("customer", true);
 		this.mapBarcode = Object.fromEntries(this.produk.map(p => [p.barcode, p]));
 		
 		if (!(kosong(this.pajak))) {
@@ -1730,11 +1736,8 @@ const ret = new Retur();
 const riwayat = new Riwayat();
 
 window.onload = async function() {
-	await prepareIdDevice();
 	setupFrames();
-	setKir.setup();
-	trx.setup();
-	//login.setup();
+	login.setup();
 };
 
 document.addEventListener("click", (e) => {

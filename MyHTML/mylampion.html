@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>let url = "http://localhost:3000/";</script>
+<script src="eruda.js"></script>
+<script>eruda.init();</script>
+
 <title>Tes</title>
 <style>
 body {
@@ -69,6 +73,16 @@ body {
 	transition: all 1s linear;
 }
 
+#tanggal {
+	position: absolute;
+	top: 160px;
+	left: 25px;
+	color: black;
+	font-weight: 500;
+	font-size: 1.3rem;
+	z-index: 500;
+}
+
 #jam {
 	position: absolute;
 	top: 20px;
@@ -93,6 +107,7 @@ body {
 
 <script>
 const langit = document.getElementById("sky");
+const warnaKanopi = ["#325D37", "#17561E", "#039013", "#1B381E", "#2BBD3C", "#02490A"];
 		
 function addStars() {
 	for (let i = 0; i < 100; i++){
@@ -145,6 +160,12 @@ function makeLampion() {
 const size = [-7,-5,-3,0,1]
 const lebarLamp = 13;
 const tinggiLamp = 18;
+const mapBulan = {
+	1: "Januari", 2: "Februari", 3: "Maret", 4: "April",
+	5: "Mei", 6: "Juni", 7: "Juli", 8: "Agustus",
+	9: "September", 10: "Oktober", 11: "November", 12: "Desember"
+}
+const mapHari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
 setInterval(() => {
 	const arah = [-5,-4,-3,-2,-1,1,2,3,4,5];
@@ -238,34 +259,65 @@ function addRoadLamp() {
 }
 
 function addTree() {
+  const bayangan = document.createElement("div");
+  bayangan.style.position = "absolute";
+  bayangan.style.width = "120px";
+  bayangan.style.height = "14px";
+  bayangan.style.borderRadius = "50%";
+  bayangan.style.background = "rgba(0,0,0,0.25)";
+  bayangan.style.bottom = "23px";
+  bayangan.style.right = "100px";
+  bayangan.style.zIndex = "400";
+  langit.appendChild(bayangan);
+
   const batang = document.createElement("div");
-  batang.style.position = "absolute"; // taruh di atas!
-  batang.style.width = "20px";
+  batang.style.position = "absolute";
+  batang.style.width = "26px";
   batang.style.height = "100px";
-  batang.style.background = "linear-gradient(180deg, #564119, #3D2B08)";
+  batang.style.background = "linear-gradient(90deg, #6b4f1d, #564119 50%, #3D2B08)";
+  batang.style.clipPath = "polygon(25% 0, 75% 0, 100% 100%, 0 100%)";
   batang.style.bottom = "30px";
-  batang.style.right = "150px";
+  batang.style.right = "147px";
   batang.style.zIndex = "500";
   langit.appendChild(batang);
 
-  let lebarDaun = 200;
-  let posBottom = 30 + 100;
+  const area = document.createElement("div");
+  area.style.position = "absolute";
+  area.style.width = "200px";
+  area.style.height = "200px";
+  area.style.bottom = "100px";
+  area.style.right = "60px";
+  area.style.zIndex = "501";
+  langit.appendChild(area);
+  
+  const R = 80;
+  const maxDaun = 700;
+  
+  for (let i=0;i<maxDaun;i++) {
+  	
+  }
+  /*
+  for (let i = 0; i < 700; i++) {
+    const top = Math.floor(Math.random() * 181);
+    const left = Math.floor(Math.random() * 181);
+    const dx = left - 90;
+    const dy = top - 90;
+    if (dx * dx + dy * dy > 80 * 80) continue;
 
-  for (let i = lebarDaun; i > 0; i -= 25){
+    const ukuran = Math.floor(Math.random() * 13) + 18;
+    const cahaya = (-dx - dy) / 160;
+
     const daun = document.createElement("div");
     daun.style.position = "absolute";
-    daun.style.zIndex = "500";
-    daun.style.width = `${i}px`;
-    daun.style.height = "20px";
-    daun.style.background = "green";
+    daun.style.width = ukuran + "px";
+    daun.style.height = ukuran + "px";
     daun.style.borderRadius = "50%";
-    
-    daun.style.right = `${150 - i/2 + 10}px`; 
-    daun.style.bottom = `${posBottom}px`;
-    
-    langit.appendChild(daun);
-    posBottom += 20;
-  }
+    daun.style.top = top + "px";
+    daun.style.left = left + "px";
+    daun.style.background = warnaKanopi[Math.floor(Math.random() * warnaKanopi.length)];
+    daun.style.filter = `brightness(${1 + cahaya * 0.35})`;
+    area.appendChild(daun);
+  }*/
 }
 
 function makeBtn(parent, teks, command) {
@@ -314,6 +366,20 @@ function addClock() {
 	langit.appendChild(labelJam);
 }
 
+function addDate() {
+	const now = new Date();
+	const tgl = now.getDate();
+	const bln = now.getMonth() + 1;
+	const thn = now.getFullYear();
+	const day = now.getDay();
+	
+	const tanggal = `${mapHari[day]}, ${tgl} ${mapBulan[bln]} ${thn}`;
+	const label = document.createElement("label");
+	label.id = "tanggal";
+	label.textContent = tanggal;
+	langit.appendChild(label);
+}
+
 function runTime() {
 	try {
 	const now = new Date();
@@ -329,6 +395,7 @@ function runTime() {
 	
 	const matahari = document.querySelector("#moon");
 	const clock = document.getElementById("jam");
+	const tanggal = document.getElementById("tanggal");
 	const tiang = document.getElementById("tiang");
 	const lampu = document.getElementById("lampu");
 	clock.textContent = `${String(jam).padStart(2, '0')}.${String(menit).padStart(2, '0')}`;
@@ -366,20 +433,23 @@ function runTime() {
 	if (totalDetik >= 21100 && totalDetik < 22100) {
 		langit.style.background = sunrise;
 		clock.style.color = "white";
+		tanggal.style.color = "white";
 		tiang.style.background = "linear-gradient(to bottom, grey, white, grey)";
 		lampu.style.background = "white";
 		lampu.style.boxShadow = "0 4px 10px white";
 		
-	} else if (totalDetik >= 22100 && totalDetik < 36000){
+	} else if (totalDetik >= 22100 && totalDetik < 28000){
 		langit.style.background = pagiBg;
 		clock.style.color = "black";
+		tanggal.style.color = "black";
 		tiang.style.background = "grey";
 		lampu.style.background = "grey";
 		lampu.style.boxShadow = "none";
 		
-	} else if (totalDetik >= 36000 && totalDetik < 54000){
+	} else if (totalDetik >= 28000 && totalDetik < 54000){
 		langit.style.background = siangBg;
 		clock.style.color = "black";
+		tanggal.style.color = "black";
 		tiang.style.background = "grey";
 		lampu.style.background = "grey";
 		lampu.style.boxShadow = "none";
@@ -387,6 +457,7 @@ function runTime() {
 	} else if (totalDetik >= 54000 && totalDetik < 64300){
 		langit.style.background = soreBg;
 		clock.style.color = "white";
+		tanggal.style.color = "white";
 		tiang.style.background = "linear-gradient(180deg, grey, white, grey)";
 		lampu.style.background = "white";
 		lampu.style.boxShadow = "none";
@@ -394,6 +465,7 @@ function runTime() {
 	} else if (totalDetik >= 64300 && totalDetik < 65300){
 		langit.style.background = sunset;
 		clock.style.color = "white";
+		tanggal.style.color = "white";
 		tiang.style.background = "linear-gradient(180deg, grey, white, grey)";
 		lampu.style.background = "white";
 		lampu.style.boxShadow = "0 4px 10px white";
@@ -401,6 +473,7 @@ function runTime() {
 	} else {
 		langit.style.background = malamBg;
 		clock.style.color = "white";
+		tanggal.style.color = "white";
 		tiang.style.background = "linear-gradient(180deg, grey, white, grey)";
 		lampu.style.background = "white";
 		lampu.style.boxShadow = "0 4px 10px white";
@@ -410,7 +483,7 @@ function runTime() {
 	}
 }
 
-let runtime = setInterval(runTime, 30000);
+let runtime = setInterval(runTime, 10000);
 let lampMaker = setInterval(makeLampion, 5000);
 		
 let jamMula = 06;
@@ -424,6 +497,7 @@ window.onload = function() {
 	addTree();
 	addOpt();
 	addClock();
+	addDate();
 	runTime();
 }
 

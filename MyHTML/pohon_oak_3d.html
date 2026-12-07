@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Pohon Oak 2D</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #dcebf0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: system-ui, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      width: 80%;
+      height: 80%;
+      touch-action: manipulation;
+    }
+
+    .panel {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      padding: 10px 13px;
+      border-radius: 13px;
+      background: #ffffffd9;
+      color: #203b31;
+      box-shadow: 0 3px 14px #243b3b22;
+      font-size: 13px;
+    }
+
+    .panel strong {
+      display: block;
+      font-size: 16px;
+    }
+
+    .controls {
+      position: fixed;
+      right: 12px;
+      bottom: 14px;
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 11px 14px;
+      background: #ffffffed;
+      color: #203b31;
+      font-size: 14px;
+      font-weight: 650;
+      box-shadow: 0 3px 12px #20394325;
+    }
+
+    .hint {
+      position: fixed;
+      left: 12px;
+      bottom: 18px;
+      color: #29483c;
+      background: #ffffffbd;
+      padding: 8px 11px;
+      border-radius: 20px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="tree"></canvas>
+
+  <div class="panel">
+    <strong>🌳 Pohon Oak</strong>
+    <span>Ilustrasi 2D · JavaScript murni</span>
+  </div>
+  <div class="hint">Tekan “Tumbuhkan lagi” untuk bentuk baru</div>
+  <div class="controls">
+    <button id="again">Tumbuhkan lagi</button>
+  </div>
+
+  <script>
+    (() => {
+      // ====== Referensi DOM ======
+      const canvas = document.getElementById("tree");
+      const ctx = canvas.getContext("2d");
+      const againButton = document.getElementById("again");
+
+      // ====== Konstanta & Palet Warna ======
+      const LEAF_COLORS = ["#285f32", "#34763a", "#438444", "#528e45", "#6b9b4c", "#24552e"];
+      const CANOPY_GREENS = ["#285f32", "#34743a", "#3e8040", "#4b8b43", "#5a9448", "#286333"];
+      const CANOPY_CLUSTERS = [
+        [-112, -294, 65, 53], [-63, -344, 76, 64], [20, -357, 82, 67], [100, -315, 67, 59],
+        [-145, -248, 55, 53], [-75, -260, 78, 67], [15, -280, 88, 72], [105, -258, 66, 62],
+        [-42, -405, 56, 48], [48, -405, 58, 50], [-122, -365, 53, 48], [130, -365, 52, 48],
+      ];
+
+      // ====== PRNG (Linear Congruential Generator) ======
+      let seed = 12345;
+
+      function random() {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }
+
+      // ====== Utility Menggambar ======
+      function ellipse(x, y, radiusX, radiusY, color, rotation = 0) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, radiusX, radiusY, rotation, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+
+      // ====== Menggambar Daun ======
+      function drawLeaf(x, y, size) {
+        const color = LEAF_COLORS[Math.floor(random() * LEAF_COLORS.length)];
+        const rotation = random() * Math.PI;
+
+        // Bayangan daun
+        ellipse(x + 2, y + 3, size * 1.05, size * 0.78, "#263e2828", rotation);
+        // Daun utama
+        ellipse(x, y, size, size * 0.76, color, rotation);
+      }
+
+      // ====== Menggambar Cabang (rekursif) ======
+      function drawBranch(x, y, angle, length, width, depth) {
+        const endX = x + Math.cos(angle) * length;
+        const endY = y + Math.sin(angle) * length;
+
+        // Titik kontrol untuk lengkungan cabang
+        const bend = (random() - 0.5) * length * 0.16;
+        const midX = (x + endX) / 2 + Math.cos(angle + Math.PI / 2) * bend;
+        const midY = (y + endY) / 2 + Math.sin(angle + Math.PI / 2) * bend;
+
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(midX, midY, endX, endY);
+        ctx.strokeStyle = depth > 2 ? "#654126" : "#79502f";
+        ctx.lineWidth = width;
+        ctx.lineCap = "round";
+        ctx.stroke();
+
+        // Ujung cabang: tambahkan gugusan daun
+        if (depth <= 0) {
+          for (let i = 0; i < 5; i++) {
+            const t = 0.45 + random() * 0.65;
+            const leafX = x + (endX - x) * t + (random() - 0.5) * 25;
+            const leafY = y + (endY - y) * t + (random() - 0.5) * 22;
+            drawLeaf(leafX, leafY, 5 + random() * 5);
+          }
+          return;
+        }
+
+        // Percabangan anak (kiri & kanan)
+        const spread = 0.38 + random() * 0.22;
+        drawBranch(endX, endY, angle - spread, length * (0.68 + random() * 0.12), width * 0.68, depth - 1);
+        drawBranch(endX, endY, angle + spread, length * (0.68 + random() * 0.12), width * 0.68, depth - 1);
+      }
+
+      // ====== Bagian-Bagian Pohon ======
+      function drawSky(w, h) {
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#b9dce8");
+        sky.addColorStop(1, "#edf1df");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      function drawSun(w, h) {
+        ellipse(w * 0.82, h * 0.17, 35, 35, "#fff2bd");
+      }
+
+      function drawGround(w, h) {
+        ctx.fillStyle = "#8da878";
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.84);
+        ctx.quadraticCurveTo(w * 0.5, h * 0.79, w, h * 0.85);
+        ctx.lineTo(w, h);
+        ctx.lineTo(0, h);
+        ctx.fill();
+      }
+
+      function drawTreeShadow() {
+        ctx.save();
+        ctx.scale(1, 0.22);
+        ellipse(0, 0, 145, 32, "#314d2c55");
+        ctx.restore();
+      }
+
+      function drawRoots() {
+        ctx.strokeStyle = "#68442c";
+        ctx.lineCap = "round";
+        ctx.lineWidth = 20;
+
+        for (let i = -2; i <= 2; i++) {
+          ctx.beginPath();
+          ctx.moveTo(0, -12);
+          ctx.quadraticCurveTo(i * 28, -3, i * 68, 0);
+          ctx.stroke();
+        }
+      }
+
+      function drawTrunk() {
+        // Bentuk batang utama
+        ctx.beginPath();
+        ctx.moveTo(-24, 0);
+        ctx.bezierCurveTo(-31, -75, -19, -155, -27, -235);
+        ctx.quadraticCurveTo(-30, -260, -14, -278);
+        ctx.lineTo(17, -278);
+        ctx.quadraticCurveTo(34, -255, 25, -225);
+        ctx.bezierCurveTo(18, -145, 34, -70, 25, 0);
+        ctx.closePath();
+
+        const trunkGradient = ctx.createLinearGradient(-28, 0, 28, 0);
+        trunkGradient.addColorStop(0, "#57351f");
+        trunkGradient.addColorStop(0.35, "#8a5a34");
+        trunkGradient.addColorStop(0.7, "#704529");
+        trunkGradient.addColorStop(1, "#4d301f");
+        ctx.fillStyle = trunkGradient;
+        ctx.fill();
+
+        // Tekstur kulit kayu
+        ctx.strokeStyle = "#49301f88";
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 9; i++) {
+          const x = -18 + random() * 36;
+          ctx.beginPath();
+          ctx.moveTo(x, -8);
+          ctx.bezierCurveTo(x - 8, -75, x + 7, -150, x - 3, -235 - random() * 20);
+          ctx.stroke();
+        }
+      }
+
+      function drawBranches() {
+        drawBranch(-5, -190, Math.PI * 1.18, 105, 15, 3);
+        drawBranch(8, -220, -0.18, 112, 16, 3);
+        drawBranch(-8, -245, Math.PI * 1.48, 80, 12, 2);
+        drawBranch(8, -250, -1.42, 82, 12, 2);
+      }
+
+      function drawCanopy() {
+        // Siluet belakang (bayangan)
+        for (const [cx, cy, rx, ry] of CANOPY_CLUSTERS) {
+          ellipse(cx + 5, cy + 7, rx, ry, "#244c2d");
+        }
+
+        // Gugusan hijau utama
+        for (const [cx, cy, rx, ry] of CANOPY_CLUSTERS) {
+          const color = CANOPY_GREENS[Math.floor(random() * CANOPY_GREENS.length)];
+          ellipse(cx, cy, rx, ry, color);
+        }
+
+        // Tekstur daun kecil di kanopi
+        for (let i = 0; i < 250; i++) {
+          const angle = random() * Math.PI * 2;
+          const radius = Math.sqrt(random());
+          const x = Math.cos(angle) * 132 * radius;
+          const y = -330 + Math.sin(angle) * 88 * radius;
+          drawLeaf(x, y, 3 + random() * 4.5);
+        }
+      }
+
+      // ====== Menggambar Seluruh Scene ======
+      function draw() {
+        const w = innerWidth;
+        const h = innerHeight;
+        ctx.clearRect(0, 0, w, h);
+
+        drawSky(w, h);
+        drawSun(w, h);
+        drawGround(w, h);
+
+        // Transformasi untuk pohon
+        const scale = Math.min(w / 420, h / 540);
+        ctx.save();
+        ctx.translate(w / 2, h * 0.86);
+        ctx.scale(scale, scale);
+
+        drawTreeShadow();
+        drawRoots();
+        drawTrunk();
+        drawBranches();
+        drawCanopy();
+
+        ctx.restore();
+      }
+
+      // ====== Menyesuaikan Canvas dengan Device Pixel Ratio ======
+      function resize() {
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(innerWidth * dpr);
+        canvas.height = Math.floor(innerHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        draw();
+      }
+
+      // ====== Event Handling ======
+      againButton.addEventListener("click", () => {
+        seed = Math.floor(Math.random() * 1000000);
+        draw();
+      });
+
+      window.addEventListener("resize", resize);
+
+      // Jalankan
+      resize();
+    })();
+  </script>
+</body>
+</html>

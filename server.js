@@ -23,6 +23,7 @@ const listTanggal = [
 const listWaktu = ["H:m:s", "H/m/s", "H.m.s", "H:m", "H/m", "H.m"];
 
 const allowedMethods = [
+	"tambah_shift",
 	"alihkan_saham",
 	"edit_investor",
 	"hapus_karyawan",
@@ -754,8 +755,8 @@ app.use((req, res, next) => {
 });
 
 app.use(exp.json());
-app.use("/Pictures", exp.static(folderPictures, {maxAge: "0"}));
-app.use(exp.static(folderAtribut, {maxAge: "0"}));
+app.use("/Pictures", exp.static(folderPictures, {maxAge: "1d"}));
+app.use(exp.static(folderAtribut, {maxAge: "1d"}));
 
 const hashToken = t => crypto.createHmac("sha256", pepper).update(t).digest("hex");
 let tokenSet = new Set(openJson(fileToken, []));
@@ -1129,8 +1130,8 @@ app.get("/get_all_pictures/:file", async (req, res) => {
 	}
 	if (fs.readdirSync(folderReal).includes(filename)) {
 		const fullPath = path.join(folderReal, filename);
-		return res.sendFile(fullPath, { maxAge: age * 0, dotfiles: "allow" });
-	} res.sendFile(path.join(folderAtribut, "noimage.png"), { maxAge: "0", dotfiles: "allow" });
+		return res.sendFile(fullPath, { maxAge: age, dotfiles: "allow" });
+	} res.sendFile(path.join(folderAtribut, "noimage.png"), { maxAge: "1d", dotfiles: "allow" });
 	} finally { await catatLog(req.path, res.statusCode); }
 });
 
@@ -2275,6 +2276,26 @@ class PostData {
 	constructor(data, req) {
 		this.data = data;
 		this.req = req;
+	}
+	
+	async tambah_shift() {
+		const d = this.data;
+		const data = d.data ?? {};
+		const anggota = d.anggota ?? [];
+		try {
+			await pool.query(`
+				INSERT INTO shift (id_shift, nama_shift, anggota, waktu_mulai, waktu_selesai)
+				VALUES ($1, $2, $3, $4, $5)`, [
+					crypto.randomUUID().slice(0,10).toUpperCase().replaceAll("-",""),
+					data["Nama shift"] ?? "", JSON.stringify(anggota),
+					data["Waktu mulai"] ?? "", data["Waktu selesai"] ?? ""
+				]
+			);
+			return [{
+				stat: "Berhasil",
+				pesan: `Shift ${data["Nama shift"]} telah disimpan`
+			}, 200];
+		} catch (err) { return errorReturn(err); }
 	}
 	
 	async alihkan_saham() {

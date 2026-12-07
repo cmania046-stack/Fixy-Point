@@ -533,6 +533,7 @@ class User {
 		tengah.innerHTML = "";
 		const atas = makeParent("container-horizontal", tengah);
 		pembuatButtonGambar(atas, [
+			["invisible-btn", "Staff baru", () => this.tambahPengguna(), "Pictures/add.png"],
 			["invisible-btn", "Staff", () => this.daftarStaff(), "Pictures/staff.png"],
 			["invisible-btn", "Gaji", () => this.pengaturanGaji(), "Pictures/salary.png"],
 			["invisible-btn", "Riwayat gaji", () => this.riwayatGaji(), "Pictures/slip.png"]
@@ -541,6 +542,106 @@ class User {
 		this.bawah.style.padding = "0";
 		this.bawah.style.border = "none";
 		this.daftarStaff();
+	}
+}
+
+class Shift {
+	async daftarShift() {
+		const data = await getData("shift");
+		this.bawah.innerHTML = "";
+		if (kosong(data)) {
+			const lbl = makeLabel("Data shift belum tersedia", "biasa", this.bawah);
+			lbl.style.color = "red";
+		} else {
+			const tabel = makeTable(`
+				<tr>
+					<th>Id</th>
+					<th>Nama</th>
+					<th>Waktu mulai</th>
+					<th>Waktu selesai</th>
+				</tr>
+			`);
+			this.bawah.appendChild(tabel);
+			for (const p of data) {
+				const tr = document.createElement("tr");
+				tr.innerHTML = `
+					<td>${p.id_shift}</td>
+					<td>${p.nama_shift}</td>
+					<td>${p.waktu_mulai}</td>
+					<td>${p.waktu_selesai}</td>
+				`;
+				tabel.appendChild(tr);
+				tr.onclick = (e) => {
+					const parent = makeFlyParent(e);
+					pembuatButtonGambar(parent, [
+						["invisible-btn", "Lihat anggota", ()=>{}, "Pictures/cari.png"],
+						["invisible-btn", "Hapus", () => {}, "Pictures/hapus.png"]
+					]);
+				}
+			}
+		}
+	}
+	
+	async tambahShift() {
+		const p = pembuatJendela();
+		makeButton("invisible-btn", "Tambah shift baru", null, "Pictures/edit.png", p);
+		const info = pembuatEntry(p, [
+			["Nama shift", "Masukkan nama shift...", "text"],
+			["Waktu mulai", "", "time"],
+			["Waktu selesai", "", "time"]
+		]);
+		const now = new Date();
+		for (const i of ["Waktu mulai", "Waktu selesai"]) {
+			const jam = String(now.getHours()).padStart(2, "0");
+			const menit = String(now.getMinutes()).padStart(2, "0");
+			info[i].value = `${jam}:${menit}`;
+		}
+		let anggotaShift = {};
+		const pengguna = await getData("users");
+		if (kosong(pengguna)) {
+			const lbl = makeLabel("Pengguna tidak tersedia", "biasa", p);
+			lbl.style.color = "red";
+		} else {
+			makeLabel("Pilih anggota", "teks", p);
+			const pr = makeParent("container", p); doGrid(pr);
+			pr.style.padding = "0";
+			pr.style.border = "none";
+			for (const u of pengguna) {
+				const cek = makeCekbox(pr, u.nama);
+				anggotaShift[u.inisial_code] = cek;
+			}
+		}
+		
+		const lanjut = async () => {
+			const hasil = pecahObject(info);
+			const anggota = pecahCek(anggotaShift);
+			const dataAnggota = [];
+			for (const member of anggota) {
+				const nama = pengguna.find(p => p.inisial_code.toLowerCase() === member.toLowerCase())?.nama ?? "-";
+				dataAnggota.push({
+					inisial_code: member,
+					nama: nama
+				});
+			}
+			if (await modalShow(confirm, `Data telah siap. Simpan shift ${hasil["Nama shift"]} sekarang?`)) {
+				if (await message(await postDataKedua("tambah_shift", { data: hasil, anggota: dataAnggota }))) this.setup();
+			}
+		}
+		
+		makeButton("btn", "Simpan", () => lanjut(), null, p);
+	}
+	
+	setup() {
+		tengah.innerHTML = "";
+		const atas = makeParent("container-horizontal", tengah);
+		pembuatButtonGambar(atas, [
+			["invisible-btn", "Daftar shift", () => this.daftarShift(), "Pictures/shift.png"],
+			["invisible-btn", "Shift baru", () => this.tambahShift(), "Pictures/add.png"]
+		]);
+		this.bawah = makeParent("container", tengah);
+		this.bawah.style.padding = "0";
+		this.bawah.style.border = "none";
+		this.daftarShift();
 	}
 }
 
@@ -554,8 +655,7 @@ class Preparation {
 		parent.innerHTML = "";
 		
 		newmakeButton(parent, "btn", "Staff", "Pictures/staff.png", () => this.pengguna.setup());
-		newmakeButton(parent, "btn", "Shift", "Pictures/shift.png", null);
-		this.btnTambah = newmakeButton(parent, "btn", "Tambah", "Pictures/add-user.png", () => this.add());
+		newmakeButton(parent, "btn", "Shift", "Pictures/shift.png", () => shift.setup());
 		newmakeButton(parent, "btn", "Riwayat", "Pictures/report.png", null);
 		newmakeButton(parent, "btn", "Lainnya", "Pictures/other-menu.png", null);
 		
@@ -569,30 +669,11 @@ class Preparation {
 			item.style.alignItems = "center";
 		});
 	}
-	
-	add() {
-		const p = makeParent("dropdown-overlay");
-		p.style.display = "flex";
-		p.style.flexDirection = "column";
-		p.style.position = "fixed";
-		const rect = this.btnTambah.getBoundingClientRect();
-		p.style.width = `${rect.width}px`;
-		p.style.left = `${rect.left}px`;
-		document.body.appendChild(p);
-		const badge = makeLabel("x", "badge", p);
-		badge.style.right = "10px";
-		badge.style.top = "10px";
-		badge.onclick = () => { p.style.display = "none"; }
-		pembuatButtonGambar(p, [
-			["invisible-btn", "Staff", () => this.pengguna.tambahPengguna(), "Pictures/staff.png"],
-			["invisible-btn", "Shift", null, "Pictures/shift.png"]
-		]);
-		const pRect = p.getBoundingClientRect();	
-		p.style.top = `${rect.top - pRect.height - 0.5}px`;
-	}
 }
 
 const pre = new Preparation();
+const shift = new Shift();
+
 window.onload = () => {
 	pre.setBawahButtons();
 }
