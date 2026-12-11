@@ -1912,7 +1912,7 @@ class SupplierCustomer {
 			this.bawah.appendChild(lbl);
 			return;
 		}
-		const head = Object.keys(data[0]);
+		const head = Object.keys(data[0]).filter(p => p.toLowerCase() !== "created_at");
 
 		const headHtml = `
 				<tr>
@@ -1925,13 +1925,15 @@ class SupplierCustomer {
 			const tr = document.createElement("tr");
 			let html = "";
 			for (const [key, value] of Object.entries(item)) {
-				let val = value;
-				if (["password", "jawaban"].includes(key.toLowerCase())) {
-					val = "********";
-				} else if (value === null) {
-					val = "-";
+				if (key.toLowerCase() !== "created_at") {
+					let val = value;
+					if (["password", "jawaban"].includes(key.toLowerCase())) {
+						val = "********";
+					} else if (value === null) {
+						val = "-";
+					}
+					html += `<td>${val}</td>`;
 				}
-				html += `<td>${val}</td>`
 			}
 			html += `
 					<td style="display: flex;">
@@ -3336,6 +3338,7 @@ class Produk {
 					nama: item.nama,
 					jumlah: tambahan,
 					barcode: item.barcode,
+					stok_lama: item.jumlah,
 					stok_terbaru: stok,
 					operator: user,
 					sumber: idDevice
@@ -3354,9 +3357,10 @@ class Produk {
 		}
 	}
 	
-	tambahStokMassal(p) {
+	tambahStokMassal() {
 		const produk = [];
-		p.innerHTML = "";
+		const p = pembuatJendela();
+		makeButton("invisible-btn", "Tambah stok massal", null, "Pictures/add.png", p);
 		const cari = entryMaker("Masukkan barcode atau nama produk...", "text", "Pictures/barcode.png", p);
 		const fr = makeParent("container");
 		fr.style.display = "grid";
@@ -3396,7 +3400,7 @@ class Produk {
 		const tengah = makeParent("container");
 		for (const i of [atas,tengah]) this.kanan.appendChild(i);
 		pembuatButton(atas, [
-			["btn", "Tambah stok massal", () => this.tambahStokMassal(tengah)],
+			["btn", "Tambah stok massal", () => this.tambahStokMassal()],
 			["btn", "Arus stok", () => this.arusStok(tengah)]
 		]);
 		this.kanan.appendChild(makeButton("btn", "Berikutnya", () => this.tampilkanStok(tengah)));

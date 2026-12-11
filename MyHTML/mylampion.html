@@ -168,7 +168,7 @@ const mapBulan = {
 const mapHari = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
 setInterval(() => {
-	const arah = [-5,-4,-3,-2,-1,1,2,3,4,5];
+	const arah = [-10,-9,-8,-7,-6,-5,-4,-3,-2,-1,1,2,3,4,5,6,7,8,9,10];
 	
 	const lampions = document.querySelectorAll(".lampion");
 	lampions.forEach(lamp => {
@@ -185,7 +185,7 @@ setInterval(() => {
 		}	
 		lamp.style.left = `${leftNow}px`;
 	});
-}, 1000);
+}, 500);
 
 function addRoadLamp() {
 	const pond = document.createElement("div");
@@ -290,14 +290,7 @@ function addTree() {
   area.style.zIndex = "501";
   langit.appendChild(area);
   
-  const R = 80;
-  const maxDaun = 700;
-  
-  for (let i=0;i<maxDaun;i++) {
-  	
-  }
-  /*
-  for (let i = 0; i < 700; i++) {
+  for (let i = 0; i < 500; i++) {
     const top = Math.floor(Math.random() * 181);
     const left = Math.floor(Math.random() * 181);
     const dx = left - 90;
@@ -317,7 +310,7 @@ function addTree() {
     daun.style.background = warnaKanopi[Math.floor(Math.random() * warnaKanopi.length)];
     daun.style.filter = `brightness(${1 + cahaya * 0.35})`;
     area.appendChild(daun);
-  }*/
+  }
 }
 
 function makeBtn(parent, teks, command) {
@@ -483,9 +476,10 @@ function runTime() {
 	}
 }
 
-let runtime = setInterval(runTime, 10000);
+let runtime = setInterval(runTime, 60000);
 let lampMaker = setInterval(makeLampion, 5000);
-		
+makeLampion();
+
 let jamMula = 06;
 let menitMula = 00;
 let detikMula = 00;

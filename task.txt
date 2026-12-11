@@ -1,4 +1,0 @@
-1. Tambahkan fitur pemeriksa voucher otomatis
-setiap pengisian second keranjang.
-2. Buat web app manajemen shift & karyawan.
-3. Buat fitur autobackup pakai interval timer.

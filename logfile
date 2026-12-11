@@ -744,3 +744,18 @@
 2026-12-03 14:49:34.515 WIT [10851] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 0 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.011 s, sync=0.001 s, total=0.055 s; sync files=0, longest=0.000 s, average=0.000 s; distance=0 kB, estimate=55 kB; lsn=0/48308D0, redo lsn=0/48308D0
 2026-12-03 19:03:34.089 WIT [10682] FATAL:  lock file "postmaster.pid" already exists
 2026-12-03 19:03:34.089 WIT [10682] HINT:  Is another postmaster (PID 27006) running in data directory "/data/data/com.termux/files/usr/var/lib/postgresql"?
+2026-12-11 13:26:47.276 WIT [26120] LOG:  starting PostgreSQL 18.7 on arm-unknown-linux-androideabi, compiled by Android (16134705, +pgo, +bolt, +lto, +mlgo, based on r574158c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 9f872551d3c681d06fd303b36f16ed5c274735eb), 32-bit
+2026-12-11 13:26:47.279 WIT [26120] LOG:  listening on IPv4 address "127.0.0.1", port 5432
+2026-12-11 13:26:47.283 WIT [26120] LOG:  listening on Unix socket "/data/data/com.termux/files/usr/tmp/.s.PGSQL.5432"
+2026-12-11 13:26:47.374 WIT [26131] LOG:  database system was interrupted; last known up at 2026-12-11 12:57:23 WIT
+2026-12-11 13:26:47.561 WIT [26131] LOG:  database system was not properly shut down; automatic recovery in progress
+2026-12-11 13:26:47.570 WIT [26131] LOG:  redo starts at 0/4909248
+2026-12-11 13:26:47.577 WIT [26131] LOG:  invalid record length at 0/4910110: expected at least 24, got 0
+2026-12-11 13:26:47.577 WIT [26131] LOG:  redo done at 0/49100D8 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+2026-12-11 13:26:47.590 WIT [26128] LOG:  checkpoint starting: end-of-recovery immediate wait
+2026-12-11 13:26:47.609 WIT [26128] LOG:  checkpoint complete: wrote 10 buffers (0.1%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.006 s, sync=0.005 s, total=0.020 s; sync files=13, longest=0.001 s, average=0.001 s; distance=27 kB, estimate=27 kB; lsn=0/4910110, redo lsn=0/4910110
+2026-12-11 13:26:47.617 WIT [26120] LOG:  database system is ready to accept connections
+2026-12-11 13:31:47.696 WIT [26128] LOG:  checkpoint starting: time
+2026-12-11 13:31:48.783 WIT [26128] LOG:  checkpoint complete: wrote 10 buffers (0.1%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=1.041 s, sync=0.005 s, total=1.088 s; sync files=11, longest=0.002 s, average=0.001 s; distance=27 kB, estimate=27 kB; lsn=0/4916F58, redo lsn=0/4916EC8
+2026-12-11 13:39:19.803 WIT [26128] LOG:  checkpoint starting: time
+2026-12-11 13:39:20.359 WIT [26128] LOG:  checkpoint complete: wrote 5 buffers (0.0%), wrote 0 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.517 s, sync=0.004 s, total=0.557 s; sync files=4, longest=0.002 s, average=0.001 s; distance=32 kB, estimate=32 kB; lsn=0/491F1E8, redo lsn=0/491F190
