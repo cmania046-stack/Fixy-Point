@@ -76,8 +76,9 @@ async function prepareIdDevice() {
 		const id = await getDt("make_id_device");
 		localStorage.setItem("id_device", id.id);
 		idDevice = id.id;		
+	} else {
+		idDevice = idev;
 	}
-	idDevice = idev;
 }
 
 async function takePictures(file="", folder="", age=86400) {
@@ -186,6 +187,35 @@ async function getData(endpoint, cache=false, target="lihat_data_invest") {
 
 
 
+// ===== Helper tata letak (memakai class yang sudah ada) =====
+function polos(parent, cls = "container") {
+	const el = makeParent(cls, parent);
+	el.style.padding = "0";
+	el.style.border = "none";
+	return el;
+}
+function gulir(parent) {
+	const el = polos(parent);
+	el.style.display = "block";
+	el.style.width = "100%";
+	el.style.overflowX = "auto";
+	return el;
+}
+function tabelGulir(parent, tabel) {
+	tabel.style.width = "100%";
+	tabel.style.whiteSpace = "nowrap";
+	gulir(parent).appendChild(tabel);
+}
+function kisi(el, kolom) {
+	el.style.display = "grid";
+	el.style.gridTemplateColumns = kolom;
+	el.style.gap = "8px";
+	return el;
+}
+function judulHalaman(parent, teks, ikon) {
+	return makeButton("invisible-btn", teks, () => {}, ikon, parent);
+}
+
 class Login {
 	constructor() {
 		this.data = null;
@@ -281,10 +311,10 @@ class Login {
 class Dashboard {
 	tampilkanSaham() {
 		this.tengah.innerHTML = "";
-		const atas = makeParent("container", this.tengah);
-		const bawah = makeParent("container", this.tengah);
+		const atas = pembuatField(this.tengah, "Ringkasan");
 		const totalModal = this.dataSaham.reduce((item, b) => item + b.saldo,0);
 		makeLabel(`Total keseluruhan investasi: ${formatMataUang(totalModal)}`, "label-data", atas);
+		makeLabel(`Jumlah investor: ${this.dataSaham.length}`, "biasa", atas);
 		
 		const namaInvestor = [], persenSaham = [];
 		for (const p of this.dataSaham) {
@@ -292,7 +322,9 @@ class Dashboard {
 			const persentase = p.saldo / totalModal * 100;
 			persenSaham.push(Math.round(persentase));
 		}	
-		pieMaker(atas, "Persentase saham", "Persentase saham investor", namaInvestor, persenSaham);
+		const grafik = pembuatField(this.tengah, "Grafik saham");
+		const bawah = pembuatField(this.tengah, "Daftar investor");
+		pieMaker(grafik, "Persentase saham", "Persentase saham investor", namaInvestor, persenSaham);
 		
 		const tabel = makeTable(`
 			<tr>
@@ -304,7 +336,7 @@ class Dashboard {
 				<th>Keterangan</th>
 			</tr>
 		`);
-		bawah.appendChild(tabel);
+		tabelGulir(bawah, tabel);
 		for (const item of this.dataSaham) {
 			const tr = document.createElement("tr");
 			tr.innerHTML = html`
@@ -331,20 +363,25 @@ class Dashboard {
 class Investor {
 	setAtas() {
 		this.cari = entryMaker("Masukkan nama...", "text", "Pictures/cari.png", this.atas);
-		makeButton("btn", "Investor baru", () => this.tambahInvestor(), null, this.atas);
+		const btn = makeButton("btn", "Investor baru", () => this.tambahInvestor(), null, this.atas);
+		btn.style.marginLeft = "auto";
 	}
 	
 	tambahInvestor() {
 		const parent = pembuatJendela();
 		makeButton("invisible-btn", "Investor baru", null, "Pictures/edit.png", parent);
-		const info = pembuatEntry(parent, [
-			["nama", "Masukkan nama investor...", "text"],
-			["alamat", "Masukkan alamat...", "text"],
-			["kontak", "Masukkan nomor telepon / Whatsapp...", "number"],
-			["email", "Masukkan email...", "email"],
-			["informasi rekening", "Masukkan nama bank dan nomor rekening...", "text"],
-			["catatan", "Masukkan catatan...", "text"]
-		]);
+		const info = {
+			...pembuatEntry(pembuatField(parent, "Data diri"), [
+				["nama", "Masukkan nama investor...", "text"],
+				["alamat", "Masukkan alamat...", "text"],
+				["kontak", "Masukkan nomor telepon / Whatsapp...", "number"],
+				["email", "Masukkan email...", "email"]
+			]),
+			...pembuatEntry(pembuatField(parent, "Lainnya"), [
+				["informasi rekening", "Masukkan nama bank dan nomor rekening...", "text"],
+				["catatan", "Masukkan catatan...", "text"]
+			])
+		};
 		
 		const save = async () => {
 			const hasil = pecahObject(info);
@@ -386,7 +423,9 @@ class Investor {
 					<th>Status</th>
 				</tr>
 			`);
-			this.bawah.appendChild(tabel);
+			const daftar = pembuatField(this.bawah, `Daftar investor (${data.length})`);
+			makeLabel("Ketuk baris untuk edit atau hapus", "biasa", daftar);
+			tabelGulir(daftar, tabel);
 			for (const item of data) {
 				const tr = document.createElement("tr");
 				tr.innerHTML = html`
@@ -409,6 +448,13 @@ class Investor {
 					]);
 				}
 			}
+			this.cari.oninput = () => {
+				const teks = this.cari.value.trim().toLowerCase();
+				[...tabel.rows].slice(1).forEach((tr, i) => {
+					tr.style.display = (data[i].nama ?? "").toLowerCase().includes(teks) ? "" : "none";
+				});
+			};
+			this.cari.oninput();
 		}
 	}
 	
@@ -427,22 +473,23 @@ class Investor {
 		const p = pembuatJendela();
 		makeButton("invisible-btn", "Edit investor", null, "Pictures/edit.png", p);
 		const infoInput = {};
+		const isian = pembuatField(p, item.nama);
 		for (const [k,v] of Object.entries(item)) {
 			const key = capitalize(k.replaceAll("_"," "));
 			if (!["id", "id_investor", "status", "tanggal_gabung", "created_at", "catatan"].includes(k.toLowerCase())) {
-				makeLabel(key, "teks", p);
-				const inp = makeEntry(`Masukkan ${key} baru...`, "text", p);
+				makeLabel(key, "teks", isian);
+				const inp = makeEntry(`Masukkan ${key} baru...`, "text", isian);
 				inp.value = v;
 				infoInput[k] = inp;
 			}
 			if (k.toLowerCase() === "catatan") {
-				makeLabel(key, "teks", p);
+				makeLabel(key, "teks", isian);
 				const inp = document.createElement("textarea");
 				inp.className = "entry";
 				inp.rows = "5";
 				inp.value = v;
 				infoInput[k] = inp;
-				p.appendChild(inp);
+				isian.appendChild(inp);
 			}
 		}
 		
@@ -468,9 +515,9 @@ class Investor {
 		const tengah = document.getElementById("tengah");
 		tengah.innerHTML = "";
 		this.atas = makeParent("container-horizontal", tengah);
-		this.bawah = makeParent("container", tengah);
-		this.bawah.style.padding = "0";
-		this.bawah.style.border = "none";
+		this.atas.style.flexWrap = "wrap";
+		this.atas.style.gap = "8px";
+		this.bawah = polos(tengah);
 		this.setAtas();
 		this.setBawah();
 	}
@@ -482,12 +529,13 @@ class Saham {
 		makeButton("invisible-btn", "Saham baru", null, "Pictures/investor.png", p);
 		const investor = await getData("investor");
 		const names = [...new Set(investor.map(p => p.id_investor + " - " + p.nama))];
-		const opsi = pembuatCombo(p, "- Pilih investor -", names);
-		makeLabel("Modal investasi", "teks", p);
-		const modal = entryMaker("Masukkan jumlah modal...", "text", "Pictures/banknotes.png", p);
+		const isian = pembuatField(p, "Data saham");
+		const opsi = pembuatCombo(isian, "- Pilih investor -", names);
+		makeLabel("Modal investasi", "teks", isian);
+		const modal = entryMaker("Masukkan jumlah modal...", "text", "Pictures/banknotes.png", isian);
 		moneyMode(modal);
-		makeLabel("Keterangan", "teks", p);
-		const ket = entryMaker("Masukkan keterangan...", "text", "Pictures/edit.png", p);
+		makeLabel("Keterangan", "teks", isian);
+		const ket = entryMaker("Masukkan keterangan...", "text", "Pictures/edit.png", isian);
 		const btnSimpan = makeButton("btn", "Simpan", null, null, p);
 		btnSimpan.onclick = async () => {
 			const inv = opsi.value;
@@ -519,8 +567,10 @@ class Saham {
 		const info = makeLabel("Dana penambahan nilai saham diambil dari profit investasi yang tersedia dari investor. Proses ini akan mengurangi nilai profit", "biasa", p);
 		info.style.color = "green";
 		
-		makeLabel("Nilai tambahan", "teks", p);
-		const inpNilai = entryMaker("Masukkan nilai...", "text", "Pictures/banknotes.png", p); moneyMode(inpNilai);
+		const isian = pembuatField(p, d.nama);
+		makeLabel(`Profit tersedia: ${formatMataUang(d.profit)}`, "biasa", isian);
+		makeLabel("Nilai tambahan", "teks", isian);
+		const inpNilai = entryMaker("Masukkan nilai...", "text", "Pictures/banknotes.png", isian); moneyMode(inpNilai);
 		
 		const lanjut = async () => {
 			const t = safeFloat(inpNilai.value.trim().replaceAll("Rp","").replaceAll(".",""));
@@ -548,8 +598,10 @@ class Saham {
 		makeButton("invisible-btn", "Pencairan profit", () => {}, "Pictures/banknotes.png", p);
 		const info = makeLabel("Pencairan profit ke rekening investor atau pembayaran tunai.", "biasa", p);
 		info.style.color = "green";
-		makeLabel("Nilai profit", "teks", p);
-		const inpCair = entryMaker("Masukkan nilai...", "text", "Pictures/banknotes.png", p); moneyMode(inpCair);
+		const isian = pembuatField(p, d.nama);
+		makeLabel(`Profit tersedia: ${formatMataUang(d.profit)}`, "biasa", isian);
+		makeLabel("Nilai profit", "teks", isian);
+		const inpCair = entryMaker("Masukkan nilai...", "text", "Pictures/banknotes.png", isian); moneyMode(inpCair);
 		
 		const lanjut = async () => {
 			const nilaiTarik = safeFloat(inpCair.value.trim().replaceAll("Rp","").replaceAll(".",""));
@@ -580,14 +632,16 @@ class Saham {
 		info.style.color = "green";
 		const prt = pembuatField(p, "Pihak pertama");
 		const prt2 = makeParent("container", prt); doGrid(prt2);
+		kisi(prt2, "auto auto minmax(0,1fr)");
 		for (const [k,v] of [
 			["Nama", d.nama], ["Saldo", formatMataUang(d.saldo)]
 		]) {makeLabel(k, "biasa", prt2); makeLabel(":","biasa",prt2); makeLabel(v,"biasa",prt2);}
 		
-		makeLabel("Pilih pihak kedua", "teks", p);
-		const investor = pembuatCombo(p, "- Pilih investor -", [...new Set(inv.map(p => `${p.id_investor} - ${p.nama}`))]);
-		makeLabel("Nilai saham", "teks", p);
-		const nilai = entryMaker("Masukkan nilai saldo...", "text", "Pictures/banknotes.png", p); moneyMode(nilai);
+		const tujuan = pembuatField(p, "Pihak kedua");
+		makeLabel("Pilih pihak kedua", "teks", tujuan);
+		const investor = pembuatCombo(tujuan, "- Pilih investor -", [...new Set(inv.map(p => `${p.id_investor} - ${p.nama}`))]);
+		makeLabel("Nilai saham", "teks", tujuan);
+		const nilai = entryMaker("Masukkan nilai saldo...", "text", "Pictures/banknotes.png", tujuan); moneyMode(nilai);
 		const lanjut = async () => {
 			const val = safeFloat(nilai.value.trim().replaceAll("Rp","").replaceAll(".",""));
 			if (val > d.saldo) {
@@ -636,7 +690,8 @@ class Saham {
 	    		<th>Persentase saham</th>
 	    	</tr>
 	    `);
-	    pra.appendChild(tabel);
+	    makeLabel("Ketuk baris untuk aksi", "biasa", pra);
+	    tabelGulir(pra, tabel);
 	    const names = [], values = [];
 	    for (const item of data) {
 	    	const n = item.nama.split(" ");
@@ -678,6 +733,7 @@ class Saham {
 		parent.innerHTML = "";
 		for (const item of data) {
 			const prt2 = makeParent("container", parent); doGrid(prt2);
+			kisi(prt2, "minmax(0,1fr) auto minmax(0,1.3fr)");
 			for (const [key, value] of Object.entries(item)) {
 				if (!["created_at", "id", "data_pembagian"].includes(key.toLowerCase())) {
 					let val = [
@@ -697,6 +753,9 @@ class Saham {
 					pt.style.padding = "0";
 					pt.style.gridColumn = "1/-1";
 					pt.style.borderRadius = "0";
+					pt.style.display = "block";
+					pt.style.minWidth = "0";
+					pt.style.overflowX = "auto";
 					const dataPembagian = dn.data ?? [];
 					const header = Object.keys(dataPembagian[0]);
 					pembuatTabel(pt, header.map(k => capitalize(k.replaceAll("_", " "))), header, dataPembagian);
@@ -713,6 +772,8 @@ class Saham {
 			i.style.border = "none";
 			i.style.padding = "0";
 		}
+		atas.style.flexWrap = "wrap";
+		atas.style.gap = "8px";
 		
 		this.dataRiwayat = await getData(tabel);
 		let dataTampil = this.dataRiwayat;
@@ -745,15 +806,16 @@ class Saham {
 	async tambahPembagian() {
 		const p = pembuatJendela();
 		makeButton("invisible-btn", "Pembagian dividen", null, "Pictures/investor.png", p);
-		makeLabel("Nilai keuntungan", "teks", p);
-		const laba = entryMaker("Masukkan nilai keuntungan", "text", "Pictures/banknotes.png", p);
+		const isian = pembuatField(p, "Data pembagian");
+		makeLabel("Nilai keuntungan", "teks", isian);
+		const laba = entryMaker("Masukkan nilai keuntungan", "text", "Pictures/banknotes.png", isian);
 		moneyMode(laba);
-		makeLabel("Periode", "teks", p);
-		const prd = pembuatCombo(p, "- Pilih periode -", ["1 bulan", "3 bulan", "6 bulan", "12 bulan"]);
+		makeLabel("Periode", "teks", isian);
+		const prd = pembuatCombo(isian, "- Pilih periode -", ["1 bulan", "3 bulan", "6 bulan", "12 bulan"]);
 		makeButton("btn", "Lanjut", async () => {
 			const untung = safeFloat(laba.value.trim().replaceAll("Rp","").replaceAll(".",""));
 			const periode = prd.value.toLowerCase();
-			if (untung <= 0 || kosong(periode)) return;
+			if (untung <= 0 || prd.selectedIndex === 0) return;
 			const data = { laba: untung, prd: periode }
 			if (await modalShow(confirm, "Data telah siap. Lanjutkan?")) {
 				const res = await postDataKedua("pembagian_dividen", data);
@@ -767,7 +829,8 @@ class Saham {
 		const tengah = document.getElementById("tengah");
 		tengah.innerHTML = "";
 		const prtButton = makeParent("container-horizontal", tengah);
-		this.atas = makeParent("container", tengah);
+		kisi(prtButton, "repeat(2, 1fr)");
+		this.atas = polos(tengah);
 		this.btnTambah = newmakeButton(prtButton, "btn", "Saham baru", null, () => this.terbitkanSaham());
 		pembuatButton(prtButton, [
 			["btn", "Pembagian", () => this.tambahPembagian()],
@@ -787,11 +850,13 @@ class Lainnya {
 				lbl.style.color = "red";
 				return;
 			}
-			const paren = makeParent("container", this.partProfil);
+			const paren = pembuatField(this.partProfil, "Foto profil");
 			const img = document.createElement("img");
 			img.className = "image";
-			img.style.width = "300px";
-			img.style.height = "300px";
+			img.style.width = "min(300px, 100%)";
+			img.style.aspectRatio = "1 / 1";
+			img.style.objectFit = "cover";
+			img.style.alignSelf = "center";
 			const pict = await takePictures("foto profil.png", "folder_foto");
 			img.src = pict;
 			img.loading = "lazy";
@@ -800,7 +865,7 @@ class Lainnya {
 			integ.style.alignSelf = "center";
 			integ.style.width = "fit-content";
 			
-			const parent = makeParent("container", this.partProfil);
+			const parent = pembuatField(this.partProfil, "Informasi toko");
 			const pr = profil[0];
 			
 			const namaToko = makeLabel((pr.nama ?? "").toUpperCase(), "jdl", parent);
@@ -840,10 +905,12 @@ class Lainnya {
 		this.dataPersen = await getData("persentase");
 		const persen = this.dataPersen.length !== 0 ? this.dataPersen[0].persen : 0;
 		this.partUmum.innerHTML = "";
-		const pt = makeParent("container", this.partUmum);
+		const pt = pembuatField(this.partUmum, "Pembagian profit");
 		makeLabel(`Persentase pengambilan profit untuk tambahan saldo: ${persen}%`,
 			"label-data", pt);
-		const fr = makeParent("container-horizontal", pt);
+		const fr = polos(pt, "container-horizontal");
+		fr.style.flexWrap = "wrap";
+		fr.style.gap = "8px";
 		const newPersen = entryMaker("Masukkan persentase baru...", "number", "Pictures/persent.png", fr);
 		makeButton("btn", "Simpan", () => this.simpanPersenBaru(safeInt(newPersen.value.trim())), null, fr);
 	}
@@ -853,7 +920,7 @@ class Lainnya {
 		const tengah = document.getElementById("tengah");
 		tengah.innerHTML = "";
 		this.partProfil = makeParent("frame", tengah);
-		this.partUmum = makeParent("container", tengah);
+		this.partUmum = polos(tengah);
 		this.setProfil();
 		this.tampilkanPersen();
 	}
@@ -879,6 +946,11 @@ function setButtonBawah() {
 		item.style.justifyContent = "center";
 		item.style.alignItems = "center";
 	});
+	kisi(parent, `repeat(${info.length}, 1fr)`);
+	const tombol = [...parent.querySelectorAll("button")];
+	const tandai = (aktif) => tombol.forEach(b => b.style.background = b === aktif ? primarySoft : "transparent");
+	tombol.forEach(b => b.addEventListener("click", () => tandai(b)));
+	tandai(tombol[0]);
 }
 
 function hideOverlay() {

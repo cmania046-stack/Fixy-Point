@@ -13,11 +13,10 @@
 	
 	<body>
 		<div class="atas" id="atas">
+			<h3 onclick="openGate(event)" class="tt" id=".3">&#x2630;</h3>
 			<h5 class="judul-opsi" id="judul-atas" style="margin-left: 10px;">Admin</h5>
 		</div>
 		<div class="tengah" id="tengah"></div>
-		<div class="bawah" id="bawah"></div>
-		
 		<div class="load-container" style="display: none;">
 			<div class="laptop"></div>
 			<div class="proses" id="proses">Processing...</div>
@@ -61,6 +60,51 @@ const primarySoft = getStyle("--primary-soft");
 const kiriBg = getStyle("--kiri-bg");
 const surface = getStyle("--surface");
 
+// ===== Helper tata letak (memakai class yang sudah ada) =====
+function polos(parent, cls = "container") {
+	const el = makeParent(cls, parent);
+	el.style.padding = "0";
+	el.style.border = "none";
+	return el;
+}
+function baris(parent) {
+	const el = polos(parent, "container-horizontal");
+	el.style.flexWrap = "wrap";
+	el.style.gap = "8px";
+	return el;
+}
+function judulHalaman(parent, teks, ikon) {
+	return makeButton("invisible-btn", teks, () => {}, ikon, parent);
+}
+function tabelGulir(parent, tabel) {
+	const el = polos(parent);
+	el.style.display = "block";
+	el.style.width = "100%";
+	el.style.overflowX = "auto";
+	tabel.style.whiteSpace = "nowrap";
+	el.appendChild(tabel);
+	return tabel;
+}
+function labelKosong(teks, parent) {
+	const lbl = makeLabel(teks, "biasa", parent);
+	lbl.style.color = "red";
+	lbl.style.textAlign = "center";
+	return lbl;
+}
+function menuAtas(parent, daftar) {
+	const nav = polos(parent, "container-horizontal");
+	nav.style.display = "grid";
+	nav.style.gridTemplateColumns = `repeat(${daftar.length}, 1fr)`;
+	nav.style.gap = "6px";
+	const tombol = daftar.map(([teks, ikon]) => makeButton("invisible-btn", teks, null, ikon, nav));
+	tombol.forEach((btn, i) => btn.onclick = () => {
+		tombol.forEach(b => b.style.background = "");
+		btn.style.background = getStyle("--primary-soft");
+		daftar[i][2]();
+	});
+	return tombol;
+}
+
 class User {
 	async simpanEditUser(pengguna) {
 		const hasil = pecahObject(this.entryEdit);
@@ -95,9 +139,10 @@ class User {
 				}
 			}
 			
-			makeButton("invisible-btn", "Edit data " + pengguna.nama, null, "Pictures/edit.png", parent);
-			const comboStatus = pembuatCombo(parent, "- Pilih status -", [...new Set(this.u.map(p => p.status))]);
-			this.entryEdit = pembuatEntry(parent, for_entries);
+			judulHalaman(parent, "Edit data " + pengguna.nama, "Pictures/edit.png");
+			const seksi = pembuatField(parent, "Data staff");
+			const comboStatus = pembuatCombo(seksi, "- Pilih status -", [...new Set(this.user.map(p => p.status))]);
+			this.entryEdit = pembuatEntry(seksi, for_entries);
 			makeButton("btn", "Simpan", () => this.simpanEditUser(pengguna), null, parent);
 			
 			for (const [key, val] of Object.entries(this.entryEdit)) {
@@ -132,8 +177,8 @@ class User {
 	
 	perbaruiQr(data){
 		const parent = pembuatJendela();
-		makeButton("invisible-btn", "Ganti kata sandi", null, "Pictures/edit.png", parent);
-		const info = pembuatEntry(parent, [
+		judulHalaman(parent, "Ganti kata sandi", "Pictures/edit.png");
+		const info = pembuatEntry(pembuatField(parent, data.nama), [
 			["password baru", "Masukkan password baru", "text"],
 			["konfirmasi password baru", "Masukkan konfirmasi password", "text"]
 		]);
@@ -157,35 +202,27 @@ class User {
 	
 	async daftarStaff() {
 		resetJudul("Daftar staff");
-		this.user = await getData("users");
+		this.user = await getData("users") ?? [];
 		this.u = structuredClone(this.user);
 		
 		this.bawah.innerHTML = "";
-		const atas = makeParent("container-horizontal", this.bawah);
+		const filter = pembuatField(this.bawah, "Cari staff");
+		const atas = baris(filter);
 		const cari = entryMaker("Masukkan nama atau status...", "text", "Pictures/cari.png", atas);
 		const statusCombo = pembuatCombo(atas, "- Pilih status -", [...new Set(this.user.map(p => p.status))]);
 		
-		const bawah = makeParent("container", this.bawah);
-		bawah.style.border = "none";
-		bawah.style.padding = "0";
+		const bawah = pembuatField(this.bawah, "Daftar staff");
 		
 		const filtering = () => {
 			const teks = cari.value.trim().toLowerCase();
 			const comboTeks = statusCombo.selectedIndex > 0 ? statusCombo.value.toLowerCase() : "";
-			if (!(kosong(comboTeks))) {
-				this.u = this.user.filter(p =>
-					(p.status ?? "").toLowerCase() === comboTeks &&
-					((p.nama ?? "").toLowerCase().includes(teks) ||
-					(p.status ?? "").toLowerCase().includes(teks)
-					)
-				);
-			} else {
-				this.u = this.user.filter(p =>
-					(p.status ?? "").toLowerCase().includes(teks) ||
-					(p.nama ?? "").toLowerCase().includes(teks)
-				);
-			}
-			this.tampilkanStaff(bawah);
+			this.u = this.user.filter(p => {
+				const nama = (p.nama ?? "").toLowerCase();
+				const status = (p.status ?? "").toLowerCase();
+				if (!kosong(comboTeks) && status !== comboTeks) return false;
+				return nama.includes(teks) || status.includes(teks);
+			});
+			this.tampilkanStaff(bawah.isi ??= polos(bawah));
 		}
 		cari.oninput = filtering;
 		statusCombo.onchange = filtering;
@@ -194,27 +231,43 @@ class User {
 	
 	tampilkanStaff(p) {
 		p.innerHTML = "";
+		if (kosong(this.u)) {
+			labelKosong("Staff tidak ditemukan", p);
+			return;
+		}
+		makeLabel(`Jumlah: ${this.u.length} orang (ketuk baris untuk detail)`, "biasa", p);
+		const wadah = polos(p);
+		wadah.style.display = "block";
+		wadah.style.width = "100%";
+		wadah.style.overflowX = "auto";
 		const tabel = pembuatTabel(
-			p, ["Id", "Inisial code", "Nama", "Status", "Email / Nomor telepon"],
+			wadah, ["Id", "Inisial code", "Nama", "Status", "Email / Nomor telepon"],
 			["id", "inisial_code", "nama", "status", "email"], this.u.map(p => ({...p, id: String(p.id)})));
 		tabel.forEach((item, i) => {
-			item.onclick = async (e) => {
-				const parent = pembuatJendela();
+			item.onclick = async () => {
 				const data = this.u[i];
-				makeButton("invisible-btn", data.nama, null, "Pictures/username.png", parent);
-				const gambar = await takePictures(data.nama + " " + data.inisial_code + ".jpeg", "folder_foto");
+				const parent = pembuatJendela();
+				judulHalaman(parent, data.nama, "Pictures/username.png");
+				
+				const foto = polos(parent);
+				foto.style.display = "flex";
+				foto.style.justifyContent = "center";
 				const img = document.createElement("img");
-				img.src = gambar;
 				img.loading = "lazy";
 				img.className = "image";
-				parent.appendChild(img);
+				foto.appendChild(img);
 				
-				const frameBtn = makeParent("container-horizontal",parent);
-				pembuatButtonGambar(frameBtn, [
+				const info = pembuatField(parent, "Informasi");
+				for (const [label, nilai] of [["Inisial code", data.inisial_code], ["Status", data.status], ["Email / telepon", data.email]])
+					makeLabel(`${label}: ${nilai ?? "-"}`, "biasa", info);
+				
+				pembuatButtonGambar(baris(parent), [
 					["btns", "Edit", () => this.editUser(data), "Pictures/edit.png"],
 					["btns", "QR baru", () => this.perbaruiQr(data), "Pictures/qr-code.png"],
 					["btns", "Hapus", () => this.hapusUser(data), "Pictures/hapus.png"]
 				]);
+				
+				img.src = await takePictures(data.nama + " " + data.inisial_code + ".jpeg", "folder_foto");
 			}
 		});
 	}
@@ -265,24 +318,44 @@ class User {
 		resetJudul("Tambah staff");
 		this.user = await getData("users");
 		const cont = pembuatJendela();
-		makeButton("invisible-btn", "FORM PENGGUNA BARU", null, "Pictures/edit.png", cont);
-		const comboStatus = pembuatCombo(cont, "- Pilih status -", ["Owner", "Admin", "Kasir"]);
-		this.entries = pembuatEntry(cont, [
-			["nama", "Masukkan nama", "text"],
-			["email/nomor telepon", "Masukkan email atau nomor telepon", "email"],
-			["status", "Masukkan status", "text"],
-			["password", "Masukkan kata sandi", "password"],
-			["konfirmasi password", "Masukkan konfirmasi password", "password"],
-			["pertanyaan keamanan", "Masukkan pertanyaan keamanan", "text"],
-			["jawaban", "Masukkan jawaban", "text"]
-		]);
+		judulHalaman(cont, "FORM PENGGUNA BARU", "Pictures/edit.png");
+		
+		const seksiStatus = pembuatField(cont, "Status");
+		const comboStatus = pembuatCombo(seksiStatus, "- Pilih status -", ["Owner", "Admin", "Kasir"]);
+		const inputStatus = entryMaker("Masukkan status...", "text", "Pictures/keyboard.png", seksiStatus);
+		
+		this.entries = {
+			...pembuatEntry(pembuatField(cont, "Data akun"), [
+				["nama", "Masukkan nama", "text"],
+				["email/nomor telepon", "Masukkan email atau nomor telepon", "email"],
+				["password", "Masukkan kata sandi", "password"],
+				["konfirmasi password", "Masukkan konfirmasi password", "password"]
+			]),
+			...pembuatEntry(pembuatField(cont, "Keamanan"), [
+				["pertanyaan keamanan", "Masukkan pertanyaan keamanan", "text"],
+				["jawaban", "Masukkan jawaban", "text"]
+			]),
+			status: inputStatus
+		};
 		makeButton("btn", "Daftar", () => this.daftarPengguna(), null, cont);
-		addListener(this.entries.jawaban, "keydown", ["Enter"], () => this.daftarPengguna());
+		
 		comboStatus.onchange = () => {
 			const val = comboStatus.value;
 			if (val.toLowerCase() === "- pilih status -") return;
-			this.entries.status.value = val;
+			inputStatus.value = val;
+			inputStatus.readOnly = true;
 		}
+		const ikon = seksiStatus.querySelector("img");
+		if (ikon) ikon.onclick = () => {
+			inputStatus.readOnly = !inputStatus.readOnly;
+			inputStatus.focus();
+		}
+		this.entries.jawaban.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				this.daftarPengguna();
+			}
+		});
 	}
 	
 	async bayarGaji(data, status) {
@@ -297,14 +370,12 @@ class User {
 		clearAllWindow();
 		let infoGaji = { "gaji pokok": data.gaji_pokok, "total": data.gaji_pokok }
 		this.bawah.innerHTML = "";
-		makeButton("invisible-btn", `Formulir gajian ${data.nama}`, null, "Pictures/edit.png", this.bawah);
-		const parent = makeParent("container", this.bawah);
-		parent.style.padding = "0";
-		parent.style.border = "none";
-		const tabel = makeTable(`
+		judulHalaman(this.bawah, `Formulir gajian ${data.nama}`, "Pictures/edit.png");
+		const rincian = pembuatField(this.bawah, "Rincian gaji");
+		const tabel = tabelGulir(rincian, makeTable(`
 			<tr><th>Aspek</th><th>Value</th></tr>
-		`);
-		parent.appendChild(tabel);
+		`));
+		tabel.style.width = "100%";
 		const secParent = pembuatField(this.bawah, "Data tambahan");
 		const combo = pembuatCombo(secParent, "- Pilih tipe -", ["Potongan", "Tunjangan"]);
 		const info = pembuatEntry(secParent, [
@@ -316,11 +387,11 @@ class User {
 		const cttLabel = makeLabel("Catatan", "teks", secParent);
 		const ctt = document.createElement("textarea");
 		ctt.className = "entry";
-		ctt.rows = "10";
+		ctt.rows = 5;
 		secParent.appendChild(ctt);
 		for (const x of [cttLabel, ctt]) x.style.display = "none";
 		
-		const prB = makeParent("container-horizontal", this.bawah);
+		const prB = baris(this.bawah);
 		const next = makeButton("btn btn-cancel", "Lanjut", null, null, prB);
 		const done = makeButton("btn", "Bayar", null, null, prB);
 		const lanjut = () => {
@@ -363,7 +434,7 @@ class User {
 	}
 	
 	tampilkanIsiFormulir(data, tabel) {
-	    tabel.tBodies[0].innerHTML = "";
+	    [...tabel.rows].slice(1).forEach(r => r.remove());
 	
 	    const entries = Object.entries(data);
 	    const total = entries.find(([k]) => k.toLowerCase() === "total");
@@ -389,20 +460,20 @@ class User {
 	}
 	
 	async hapusDataKaryawan(data) {
-		if (await modalShow(gagal, `Anda yakin ingin menghapus ${data.nama}?`)) {
+		if (await modalShow(confirm, `Anda yakin ingin menghapus ${data.nama}?`)) {
 			const res = await postDataKedua("hapus_karyawan", { data: data });
 			if (await message(res)) this.pengaturanGaji();
 		}
 	}
 	
 	async pengaturanGaji() {
-		this.bawah.innerHTML = "";
+		resetJudul("Gaji");
 		const gaji = await getData("gaji");
-		const pembayaran = await getData("pembayaran_gaji");
+		const pembayaran = await getData("pembayaran_gaji") ?? [];
+		this.bawah.innerHTML = "";
 		const parentGaji = pembuatField(this.bawah, "Informasi gaji");
 		if (kosong(gaji)) {
-			const lbl = makeLabel("Informasi gaji belum tersedia", "biasa", parentGaji);
-			lbl.style.color = "red";
+			labelKosong("Informasi gaji belum tersedia", parentGaji);
 		} else {
 			const tabel = makeTable(`
 				<tr>
@@ -415,7 +486,7 @@ class User {
 					<th>Gajian berikutnya</th>
 				</tr>
 			`);
-			parentGaji.appendChild(tabel);
+			tabelGulir(parentGaji, tabel);
 			for (const item of gaji) {
 				const id = item.inisial_code;
 				const lastPay = pembayaran.find(p => p.inisial_code.toLowerCase() === id.toLowerCase())?.pembayaran_terakhir ?? item.tanggal_gabung;
@@ -432,7 +503,7 @@ class User {
 				
 				const emo = statusGajian === "‎Sudah gajian" ? "‎✅" : "❌";
 				const tr = document.createElement("tr");
-				tr.innerHTML = `
+				tr.innerHTML = html`
 					<td>${item.id}</td>
 					<td>${item.inisial_code}</td>
 					<td>${item.nama}</td>
@@ -455,20 +526,87 @@ class User {
 
 		const parentPay = pembuatField(this.bawah, "Informasi pembayaran gaji");
 		if (kosong(pembayaran)) {
-			const lbl = makeLabel("Data pembayaran gaji belum tersedia", "biasa", parentPay);
-			lbl.style.color = "red";
+			labelKosong("Data pembayaran gaji belum tersedia", parentPay);
 		} else {
-			const tabelPembayaran = pembuatTabel(
-				parentPay,
-				["Id", "Inisial code", "Nama", "Pembayaran terakhir", "Gaji terkumpul", "Gaji dicairkan"],
-				["id", "inisial_code", "nama", "pembayaran_terakhir", "gaji_terkumpul", "gaji_dicairkan"],
-				pembayaran.map(p => ({...p, id: String(p.id)}))
-			);
+			const tabel = makeTable(`
+				<tr>
+					<th>Id</th>
+					<th>Inisial code</th>
+					<th>Nama</th>
+					<th>Pembayaran terakhir</th>
+					<th>Gaji terkumpul</th>
+					<th>Gaji dicairkan</th>
+				</tr>
+			`);
+			tabelGulir(parentPay, tabel);
+			for (const i of pembayaran) {
+				const lp = new Date(i.pembayaran_terakhir);
+				const lastPay = `${mapHari[lp.getDay()]}, ${lp.getDate()} ${mapBulan[lp.getMonth() + 1]} ${lp.getFullYear()}`;
+				const tr = document.createElement("tr");
+				tr.innerHTML = html`
+					<td>${i.id}</td>
+					<td>${i.inisial_code}</td>
+					<td>${i.nama}</td>
+					<td>${lastPay}</td>
+					<td>${formatMataUang(i.gaji_terkumpul)}</td>
+					<td>${formatMataUang(i.gaji_dicairkan)}</td>
+				`;
+				tabel.appendChild(tr);
+				tr.onclick = (e) => {
+					const parent = makeFlyParent(e);
+					pembuatButtonGambar(parent, [["invisible-btn", "Cairkan gaji", ()=>this.cairkanGaji(i), "Pictures/banknotes.png"]]);
+				}
+			}
 		}
 	}
 	
+	async cairkanGaji(data) {
+		if (data.gaji_terkumpul < 100000) {
+			await modalShow(gagal, "Gaji terkumpul tidak cukup");
+			return;
+		}
+		const p = pembuatJendela();
+		judulHalaman(p, `Pencairan gaji ${data.nama}`, "Pictures/banknotes.png");
+		const ringkas = pembuatField(p, "Ringkasan");
+		makeLabel(`Gaji terkumpul: ${formatMataUang(data.gaji_terkumpul)}`, "teks", ringkas);
+		const warning = makeLabel("Harap pastikan gaji telah diberikan sebelum melanjutkan proses.", "biasa", ringkas);
+		warning.style.color = "red";
+		const form = pembuatField(p, "Jumlah pembayaran");
+		const inpNilai = entryMaker("Masukkan nilai...", "text", "Pictures/banknotes.png", form);
+		moneyMode(inpNilai);
+		const lanjut = async () => {
+			if (ex) return; ex = true;
+			try {
+				const nilai = safeFloat(inpNilai.value.trim().replaceAll("Rp","").replaceAll(".",""));
+				if (nilai === 0) {
+					await modalShow(gagal, "Masukkan nilai dengan benar");
+					return;
+				}
+				if (nilai > (data.gaji_terkumpul ?? 0)) {
+					await modalShow(gagal, "Gaji terkumpul tidak cukup");
+					return;
+				}
+				const dataKirim = {
+					nilai: nilai,
+					inisial_code: data.inisial_code,
+					nama: data.nama
+				}
+				if (await modalShow(confirm, "Data telah siap. Lanjutkan?")) {
+					if (await message(await postDataKedua("cairkan_gaji", dataKirim))) { hideWindow(); this.pengaturanGaji(); }
+				}
+			} finally { ex = false; }
+		}
+		makeButton("btn", "Lanjut", () => lanjut(), null, p);
+		inpNilai.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				lanjut()
+			}
+		});
+	}
+	
 	async editGaji(data) {
-		const gajiBaru = await modalShow("Nilai", `Masukkan nilai baru gaji ${data.nama}...`, true);
+		const gajiBaru = await modalShow("Nilai", `Masukkan nilai baru gaji ${data.nama}...`, true, "number");
 		if (kosong(gajiBaru)) return;
 		const nilai = safeFloat(gajiBaru);
 		setTimeout(async () => {
@@ -484,108 +622,183 @@ class User {
 	}
 	
 	async riwayatGaji() {
+		resetJudul("Riwayat gaji");
 		const data = await getData("riwayat_gaji");
 		this.bawah.innerHTML = "";
-		makeButton("invisible-btn", "Riwayat gaji", () => {}, "Pictures/banknotes.png", this.bawah);
-		const prt = makeParent("frame", this.bawah);
-		
+		judulHalaman(this.bawah, "Riwayat gaji", "Pictures/banknotes.png");
 		if (kosong(data)) {
-			const lbl = makeLabel("Data riwayat gaji belum tersedia", "biasa", this.bawah);
-			lbl.style.color = "red";
-		} else {
-			for (const item of data) {
-				const parent = makeParent("container", prt);
-				parent.style.display = "grid";
-				parent.style.gridTemplateColumns = "repeat(3,1fr)";
-				parent.style.border = `2.5px solid ${primary}`;
-				
-				for (const [k,v] of Object.entries(item)) {
-					if (!["created_at", "id", "info_gaji"].includes(k.toLowerCase())) {
-						for (const i of [capitalize(k.replaceAll("_"," ")), ":", formatMataUang(v)])
-							makeLabel(i, "biasa", parent);
-					}
-					if (k.toLowerCase() === "info_gaji") {
-						const val = JSON.parse(v);
-						const lb = makeButton("invisible-btn", "Info gaji", () => {}, "Pictures/kelola_pendaftar.png", parent);
-						lb.style.background = getStyle("--primary-soft");
-						const parentTabel = makeParent("container", parent);
-						parentTabel.style.padding = "0";
-						parentTabel.style.border = "none";
-						for (const pr of [lb, parentTabel]) pr.style.gridColumn = "1/-1";
-						const tabel = makeTable(`
-							<tr><th>Aspek</th><th>Value</th></tr>
-						`);
-						parentTabel.appendChild(tabel);
-						for (const [key, value] of Object.entries(val)) {
-							const tr = document.createElement("tr");
-							tr.innerHTML = `
-								<td>${capitalize(key)}</td><td>${formatMataUang(value)}</td>
-							`;
-							tabel.appendChild(tr);
-						}
-					}
-				}
+			labelKosong("Data riwayat gaji belum tersedia", this.bawah);
+			return;
+		}
+		const prt = makeParent("frame", this.bawah);
+		for (const item of data) {
+			const kartu = makeParent("container", prt);
+			kartu.style.display = "grid";
+			kartu.style.gridTemplateColumns = "minmax(0,1fr) minmax(0,1.3fr)";
+			kartu.style.gap = "4px 8px";
+			kartu.style.border = `2.5px solid ${primary}`;
+			
+			let infoGaji = null;
+			for (const [k, v] of Object.entries(item)) {
+				const key = k.toLowerCase();
+				if (key === "info_gaji") { infoGaji = v; continue; }
+				if (["created_at", "id"].includes(key)) continue;
+				makeLabel(capitalize(k.replaceAll("_", " ")), "biasa", kartu);
+				makeLabel(formatMataUang(v), "biasa", kartu).style.fontWeight = "600";
 			}
+			if (!infoGaji) continue;
+			const val = typeof infoGaji === "string" ? JSON.parse(infoGaji) : infoGaji;
+			const lb = makeButton("invisible-btn", "Info gaji", null, "Pictures/kelola_pendaftar.png", kartu);
+			lb.style.background = getStyle("--primary-soft");
+			const wadah = polos(kartu);
+			for (const el of [lb, wadah]) el.style.gridColumn = "1/-1";
+			const tabel = tabelGulir(wadah, makeTable(`
+				<tr><th>Aspek</th><th>Value</th></tr>
+			`));
+			tabel.style.width = "100%";
+			for (const [key, value] of Object.entries(val)) {
+				const tr = document.createElement("tr");
+				tr.innerHTML = `<td>${capitalize(key)}</td><td>${formatMataUang(value)}</td>`;
+				tabel.appendChild(tr);
+			}
+			wadah.style.display = "none";
+			lb.onclick = () => wadah.style.display = wadah.style.display === "none" ? "block" : "none";
 		}
 	}
 	
 	setup() {
 		tengah.innerHTML = "";
-		const atas = makeParent("container-horizontal", tengah);
-		pembuatButtonGambar(atas, [
-			["invisible-btn", "Staff baru", () => this.tambahPengguna(), "Pictures/add.png"],
-			["invisible-btn", "Staff", () => this.daftarStaff(), "Pictures/staff.png"],
-			["invisible-btn", "Gaji", () => this.pengaturanGaji(), "Pictures/salary.png"],
-			["invisible-btn", "Riwayat gaji", () => this.riwayatGaji(), "Pictures/slip.png"]
+		const tombol = menuAtas(tengah, [
+			["Staff baru", "Pictures/add.png", () => this.tambahPengguna()],
+			["Staff", "Pictures/staff.png", () => this.daftarStaff()],
+			["Gaji", "Pictures/salary.png", () => this.pengaturanGaji()],
+			["Riwayat gaji", "Pictures/slip.png", () => this.riwayatGaji()]
 		]);
-		this.bawah = makeParent("container", tengah);
-		this.bawah.style.padding = "0";
-		this.bawah.style.border = "none";
-		this.daftarStaff();
+		this.bawah = polos(tengah);
+		tombol[1].click();
 	}
 }
 
 class Shift {
 	async daftarShift() {
+		resetJudul("Daftar shift");
 		const data = await getData("shift");
 		this.bawah.innerHTML = "";
+		const seksi = pembuatField(this.bawah, "Daftar shift");
 		if (kosong(data)) {
-			const lbl = makeLabel("Data shift belum tersedia", "biasa", this.bawah);
-			lbl.style.color = "red";
+			labelKosong("Data shift belum tersedia", seksi);
+			return;
+		}
+		makeLabel("Ketuk baris untuk melihat anggota atau menghapus", "biasa", seksi);
+		const tabel = tabelGulir(seksi, makeTable(`
+			<tr>
+				<th>Id</th>
+				<th>Nama</th>
+				<th>Waktu mulai</th>
+				<th>Waktu selesai</th>
+			</tr>
+		`));
+		tabel.style.width = "100%";
+		for (const p of data) {
+			const tr = document.createElement("tr");
+			tr.innerHTML = `
+				<td>${p.id_shift}</td>
+				<td>${p.nama_shift}</td>
+				<td>${p.waktu_mulai}</td>
+				<td>${p.waktu_selesai}</td>
+			`;
+			tabel.appendChild(tr);
+			tr.onclick = (e) => {
+				const parent = makeFlyParent(e);
+				pembuatButtonGambar(parent, [
+					["invisible-btn", "Lihat anggota", ()=>this.lihatAnggotaShift(p.anggota, p.id_shift, p.nama_shift), "Pictures/cari.png"],
+					["invisible-btn", "Hapus", ()=>this.hapusShift(p.id_shift, p.nama_shift), "Pictures/hapus.png"]
+				]);
+			}
+		}
+	}
+	
+	async hapusShift(id, nama) {
+		if (await modalShow(confirm, `Anda akan menghapus shift ${nama}. Data anggota shift juga akan terhapus!`)) {
+			if (await message(await postDataKedua("hapus_serbaguna", { tabel: "shift", key: "id_shift", data: [id] }))) this.daftarShift();
+		}
+	}
+	
+	lihatAnggotaShift(data, idShift, namaShift) {
+		const anggota = typeof data === "string" ? JSON.parse(data) : structuredClone(data ?? []);
+		const p = pembuatJendela();
+		judulHalaman(p, `Detail shift ${namaShift}`, "Pictures/cari.png");
+		const pr = pembuatField(p, "Anggota");
+		const isi = polos(pr);
+		if (kosong(anggota)) {
+			labelKosong("Belum ada anggota", isi);
 		} else {
-			const tabel = makeTable(`
+			makeLabel("Ketuk nama untuk mengeluarkan dari shift", "biasa", isi);
+			const tabel = tabelGulir(isi, makeTable(`
 				<tr>
-					<th>Id</th>
+					<th>Inisial code</th>
 					<th>Nama</th>
-					<th>Waktu mulai</th>
-					<th>Waktu selesai</th>
 				</tr>
-			`);
-			this.bawah.appendChild(tabel);
-			for (const p of data) {
+			`));
+			tabel.style.width = "100%";
+			for (const item of anggota) {
 				const tr = document.createElement("tr");
-				tr.innerHTML = `
-					<td>${p.id_shift}</td>
-					<td>${p.nama_shift}</td>
-					<td>${p.waktu_mulai}</td>
-					<td>${p.waktu_selesai}</td>
+				tr.innerHTML = html`
+					<td>${item.inisial_code}</td>
+					<td>${item.nama}</td>
 				`;
 				tabel.appendChild(tr);
-				tr.onclick = (e) => {
-					const parent = makeFlyParent(e);
-					pembuatButtonGambar(parent, [
-						["invisible-btn", "Lihat anggota", ()=>{}, "Pictures/cari.png"],
-						["invisible-btn", "Hapus", () => {}, "Pictures/hapus.png"]
-					]);
+				tr.onclick = () => this.hapusAnggotaShift(idShift, item.inisial_code, item.nama, namaShift);
+			}
+		}
+		const btnTambah = makeButton("btn", "Tambah anggota", null, null, p);
+		const tambah = async () => {
+			const u = await getData("users") ?? [];
+			const idAnggota = anggota.map(a => a.inisial_code.toLowerCase());
+			const worth = u.filter(x => !idAnggota.includes(x.inisial_code.toLowerCase()));
+			const dt = {};
+			isi.innerHTML = "";
+			if (kosong(worth)) {
+				labelKosong("Semua pengguna sudah menjadi anggota", isi);
+				btnTambah.style.display = "none";
+				return;
+			}
+			const grid = polos(isi);
+			doGrid(grid);
+			for (const x of worth) dt[x.inisial_code] = makeCekbox(grid, x.nama);
+			btnTambah.textContent = "Simpan";
+			btnTambah.onclick = async () => {
+				const baru = [];
+				for (const id of pecahCek(dt)) {
+					const person = u.find(x => x.inisial_code.toLowerCase() === id.toLowerCase());
+					if (kosong(person)) continue;
+					baru.push({ inisial_code: person.inisial_code, nama: person.nama });
+				}
+				if (kosong(baru)) { await modalShow(gagal, "Pilih minimal satu anggota"); return; }
+				if (await modalShow(confirm, "Anggota baru telah siap. Simpan sekarang?")) {
+					if (await message(await postDataKedua("edit_anggota_shift", {
+						id_shift: idShift,
+						anggota: [...anggota, ...baru]
+					}))) { hideWindow(); this.daftarShift(); }
 				}
 			}
+		}
+		btnTambah.onclick = tambah;
+	}
+	
+	async hapusAnggotaShift(id, inisial, nama, namaShift) {
+		if (await modalShow(confirm, `Anda yakin ingin menghapus ${nama} dari shift ${namaShift}?`)) {
+			if (await message(await postDataKedua("hapus_anggota_shift", {
+				id_shift: id,
+				inisial_code: inisial
+			}))) { hideWindow(); this.daftarShift(); }
 		}
 	}
 	
 	async tambahShift() {
 		const p = pembuatJendela();
-		makeButton("invisible-btn", "Tambah shift baru", null, "Pictures/edit.png", p);
-		const info = pembuatEntry(p, [
+		judulHalaman(p, "Tambah shift baru", "Pictures/edit.png");
+		const info = pembuatEntry(pembuatField(p, "Data shift"), [
 			["Nama shift", "Masukkan nama shift...", "text"],
 			["Waktu mulai", "", "time"],
 			["Waktu selesai", "", "time"]
@@ -597,19 +810,13 @@ class Shift {
 			info[i].value = `${jam}:${menit}`;
 		}
 		let anggotaShift = {};
-		const pengguna = await getData("users");
+		const pengguna = await getData("users") ?? [];
+		const seksi = pembuatField(p, "Pilih anggota");
 		if (kosong(pengguna)) {
-			const lbl = makeLabel("Pengguna tidak tersedia", "biasa", p);
-			lbl.style.color = "red";
+			labelKosong("Pengguna tidak tersedia", seksi);
 		} else {
-			makeLabel("Pilih anggota", "teks", p);
-			const pr = makeParent("container", p); doGrid(pr);
-			pr.style.padding = "0";
-			pr.style.border = "none";
-			for (const u of pengguna) {
-				const cek = makeCekbox(pr, u.nama);
-				anggotaShift[u.inisial_code] = cek;
-			}
+			const pr = polos(seksi); doGrid(pr);
+			for (const u of pengguna) anggotaShift[u.inisial_code] = makeCekbox(pr, u.nama);
 		}
 		
 		const lanjut = async () => {
@@ -624,7 +831,7 @@ class Shift {
 				});
 			}
 			if (await modalShow(confirm, `Data telah siap. Simpan shift ${hasil["Nama shift"]} sekarang?`)) {
-				if (await message(await postDataKedua("tambah_shift", { data: hasil, anggota: dataAnggota }))) this.setup();
+				if (await message(await postDataKedua("tambah_shift", { data: hasil, anggota: dataAnggota }))) { hideWindow(); this.setup(); }
 			}
 		}
 		
@@ -633,49 +840,28 @@ class Shift {
 	
 	setup() {
 		tengah.innerHTML = "";
-		const atas = makeParent("container-horizontal", tengah);
-		pembuatButtonGambar(atas, [
-			["invisible-btn", "Daftar shift", () => this.daftarShift(), "Pictures/shift.png"],
-			["invisible-btn", "Shift baru", () => this.tambahShift(), "Pictures/add.png"]
+		const tombol = menuAtas(tengah, [
+			["Daftar shift", "Pictures/shift.png", () => this.daftarShift()],
+			["Shift baru", "Pictures/add.png", () => this.tambahShift()]
 		]);
-		this.bawah = makeParent("container", tengah);
-		this.bawah.style.padding = "0";
-		this.bawah.style.border = "none";
-		this.daftarShift();
+		this.bawah = polos(tengah);
+		tombol[0].click();
 	}
 }
 
-class Preparation {
-	constructor() {
-		this.pengguna = new User();
-	}
-	
-	setBawahButtons() {
-		const parent = document.getElementById("bawah");
-		parent.innerHTML = "";
-		
-		newmakeButton(parent, "btn", "Staff", "Pictures/staff.png", () => this.pengguna.setup());
-		newmakeButton(parent, "btn", "Shift", "Pictures/shift.png", () => shift.setup());
-		newmakeButton(parent, "btn", "Riwayat", "Pictures/report.png", null);
-		newmakeButton(parent, "btn", "Lainnya", "Pictures/other-menu.png", null);
-		
-		parent.querySelectorAll("button").forEach(item => {
-			item.style.display = "flex";
-			item.style.flexDirection = "column";
-			item.style.border = "none";
-			item.style.background = "transparent";
-			item.style.boxShadow = "none";
-			item.style.justifyContent = "center";
-			item.style.alignItems = "center";
-		});
-	}
+function openGate(e) {
+	const p = makeFlyParent(e);
+	pembuatButtonGambar(p, [
+		["invisible-btn", "Staff", () => pengguna.setup(), "Pictures/employees.png"],
+		["invisible-btn", "Shift", () => shift.setup(), "Pictures/staff.png"]
+	]);
 }
 
-const pre = new Preparation();
 const shift = new Shift();
+const pengguna = new User();
 
 window.onload = () => {
-	pre.setBawahButtons();
+	pengguna.setup();
 }
 
 document.addEventListener("click", (e) => {

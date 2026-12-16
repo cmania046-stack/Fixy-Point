@@ -1,0 +1,20 @@
+{
+    "gaji": [
+        {
+            "id": 2,
+            "inisial_code": "DC0FE08466",
+            "nama": "Dino",
+            "gaji_pokok": 1500000,
+            "tanggal_gabung": "2026-11-2",
+            "created_at": "2026-12-01T09:36:43.597Z"
+        },
+        {
+            "id": 3,
+            "inisial_code": "K3AC5195E1",
+            "nama": "Kian",
+            "gaji_pokok": 1300000,
+            "tanggal_gabung": "2026-11-1",
+            "created_at": "2026-12-02T11:29:19.201Z"
+        }
+    ]
+}

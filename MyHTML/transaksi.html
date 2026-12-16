@@ -201,8 +201,9 @@ async function prepareIdDevice() {
 		const id = await getDt("make_id_device");
 		localStorage.setItem("id_device", id.id);
 		idDevice = id.id;		
+	} else {
+		idDevice = idev;
 	}
-	idDevice = idev;
 	const profil = await getData("profil");
 	if (!(kosong(profil))) {
 		const pr = profil[0];
@@ -313,6 +314,32 @@ async function cetakStruk(data, includingQr = true) {
 
 function back(destination) {
 	window.location.href = destination;
+}
+
+// ===== Helper tata letak (memakai class yang sudah ada) =====
+function polos(parent, cls = "container") {
+	const el = makeParent(cls, parent);
+	el.style.padding = "0";
+	el.style.border = "none";
+	return el;
+}
+function gulir(parent) {
+	const el = polos(parent);
+	el.style.display = "block";
+	el.style.width = "100%";
+	el.style.overflowX = "auto";
+	return el;
+}
+function tabelGulir(parent, tabel) {
+	tabel.style.width = "100%";
+	tabel.style.whiteSpace = "nowrap";
+	gulir(parent).appendChild(tabel);
+}
+function kisi(el, kolom) {
+	el.style.display = "grid";
+	el.style.gridTemplateColumns = kolom;
+	el.style.gap = "8px";
+	return el;
 }
 
 class Login {
@@ -485,6 +512,9 @@ class Transaksi {
 		wadah.style.inset = "0";
 		wadah.style.margin = "auto";
 		wadah.style.minWidth = "80%";
+		wadah.style.overflow = "auto";
+		const jumlahCocok = this.hasilPencarian.length;
+		makeLabel(`Hasil pencarian: ${Math.min(jumlahCocok, 10)} dari ${jumlahCocok} produk`, "teks", wadah);
 
 		const tabel = makeTable(`
 			<tr>
@@ -744,8 +774,8 @@ class Transaksi {
 	async editQty(id, qty){
 		const q = safeInt(qty);
 		if (q <= 0){ keranjang = keranjang.filter(a => String(a.id) !== String(id)); return this.tambahkanSecondKeranjang(); }
-		const findP = this.produk.find(produk => String(produk.id_produk) === String(id)) ?? Null;
-		if (findP.jumlah >= q){
+		const findP = this.produk.find(produk => String(produk.id_produk) === String(id)) ?? null;
+		if (findP && findP.jumlah >= q){
 			const find = keranjang.find(a => String(a.id) === String(id)) ?? null;
 			if (find){
 				find.qty = q;
@@ -915,7 +945,7 @@ class Transaksi {
 	}
 	
 	setupTengah() {
-		const pr = makeParent("container", this.tengah);
+		const pr = pembuatField(this.tengah, "Keranjang belanja");
 		this.tabel = makeTable(`
 			<tr>
 				<th>Barcode</th>
@@ -927,7 +957,7 @@ class Transaksi {
 				<th>Aksi</th>
 			</tr>
 		`);
-		pr.appendChild(this.tabel);
+		tabelGulir(pr, this.tabel);
 
 		const prt = makeParent("container-horizontal", this.tengah);
 		prt.style.alignItems = "flex-start";
@@ -950,6 +980,10 @@ class Transaksi {
 		const kenaPajak = this.totalBelanja - hargaAsli;
 		const forTotal = this.totalBelanja - this.sudahBayar;
 		
+		const jumlahItem = secondKeranjang.reduce((sum, a) => sum + a.qty_asli, 0);
+		const labelItem = makeLabel(`Jumlah item: ${jumlahItem}`, "teks", this.kananInfo);
+		labelItem.style.padding = "2px";
+		labelItem.style.fontSize = ".95rem";
 		this.labelAsli = makeLabel(`Subtotal: ${formatMataUang(Math.round(hargaAsli))}`, "teks", this.kananInfo);
 		this.labelPpn = makeLabel(`PPN ${this.persenPajak}%: ${formatMataUang(Math.round(kenaPajak))}`, "teks", this.kananInfo);
 		this.labelSudahBayar = makeLabel(`Sudah dibayar: ${formatMataUang(this.sudahBayar)}`, "teks", this.kananInfo);
@@ -1195,7 +1229,8 @@ class Retur {
 				<th>Value</th>
 			</tr>
 		`);
-		parent.appendChild(tabel1);
+		makeLabel(`Transaksi ${transaksi.no_trans}`, "jdl", parent);
+		tabelGulir(parent, tabel1);
 		for (const [key, value] of Object.entries(transaksi)){
 			if (!["id", "no_trans", "data_belanja"].includes(key.toLowerCase())) {
 				let val = value;
@@ -1216,7 +1251,7 @@ class Retur {
 				const field = pembuatField(parent2, item.nama);
 				const prt = makeParent("container");
 				prt.style.display = "grid";
-				prt.style.gridTemplateColumns = "repeat(3,1fr)";
+				prt.style.gridTemplateColumns = "minmax(0,1fr) auto minmax(0,1.3fr)";
 				field.appendChild(prt);
 				
 				for (const [key, val] of [
@@ -1233,6 +1268,7 @@ class Retur {
 				const entryQty = makeEntry("Masukkan qty retur", "number");
 				entryQty.value = item.qty_asli.toString();
 				const btnRetur = makeButton("btn", "Tambah keranjang", () => this.tambahKeranjangRetur(entryQty, item));
+				field.appendChild(makeLabel("Qty retur", "teks"));
 				for (const i of [entryQty, btnRetur]) { field.appendChild(i); }
 			}
 		}
@@ -1303,7 +1339,9 @@ class Retur {
 			</tr>
 		`);
 		parent.appendChild(makeLabel("Total retur: " + formatMataUang(this.totalRetur), "jdl"));
-		parent.appendChild(tabel);
+		parent.appendChild(makeLabel(`Jumlah produk: ${this.keranjangRetur.length}`, "biasa"));
+		const daftar = pembuatField(parent, "Barang diretur");
+		tabelGulir(daftar, tabel);
 		for (const item of this.keranjangRetur) {
 			const tr = document.createElement("tr");
 			tr.innerHTML = `
@@ -1364,7 +1402,9 @@ class Retur {
 	
 	retur() {
 		this.tengah.innerHTML = "";
-		const atas = makeParent("container-horizontal", this.tengah);
+		const seksi = pembuatField(this.tengah, "Pengembalian barang");
+		makeLabel("Masukkan nomor transaksi lalu tekan Enter", "biasa", seksi);
+		const atas = polos(seksi, "container-horizontal");
 		this.inputRetur = entryMaker("Cari transaksi...", "text", "Pictures/cari.png", atas);
 		const keranjangRetur = makeButton("btns", "", () => this.lookAtkeranjangRetur(), "Pictures/checkout.png", atas);
 		keranjangRetur.style.position = "relative";
@@ -1395,12 +1435,16 @@ class Riwayat {
 		this.utama.innerHTML = "";
 		const jdl = makeLabel(`Riwayat penjualan ${opr} ${prd}`.toUpperCase(), "teks", this.utama);
 		jdl.style.gridColumn = "1/-1";
+		const jumlah = makeLabel(`Jumlah transaksi: ${this.dataFilter.length}`, "biasa", this.utama);
+		jumlah.style.gridColumn = "1/-1";
 		for (const i of this.dataFilter) {
 			const pp = makeParent("container", this.utama);
-			const pr = makeParent("container", pp);
-			const prt = makeParent("container", pp);
-			pr.style.display = "grid";
-			pr.style.gridTemplateColumns = "repeat(3, 1fr)";
+			pp.style.minWidth = "0";
+			const pr = pembuatField(pp, "Ringkasan");
+			const prt = pembuatField(pp, "Daftar belanja");
+			const rinci = polos(pr);
+			kisi(rinci, "minmax(0,1fr) auto minmax(0,1.3fr)");
+			const wadahTabel = gulir(prt);
 			
 			for (const [k,v] of Object.entries(i)) {
 				if (!["id", "created_at", "data_belanja"].includes(k.toLowerCase())) {
@@ -1409,7 +1453,7 @@ class Riwayat {
 					else if (k.toLowerCase() === "kena_pajak") { val = Math.round(v); }
 					
 					for (const it of [capitalize(k.replaceAll("_"," ")), ":", formatMataUang(val)]) {
-						makeLabel(it, "teks", pr);
+						makeLabel(it, "teks", rinci);
 					}
 				}
 				if (k.toLowerCase() === "data_belanja") {
@@ -1423,7 +1467,7 @@ class Riwayat {
 					}
 					const header = Object.keys(krj[0]).map(p => capitalize(p.replace("_"," ")));
 					const body = Object.keys(krj[0]);
-					pembuatTabel(prt, header, body, krj);
+					pembuatTabel(wadahTabel, header, body, krj);
 				}
 			}
 		}
@@ -1444,7 +1488,7 @@ class Riwayat {
 	
 	async setup() {
 		this.tengah.innerHTML = "";
-		const atas = makeParent("container", this.tengah);
+		const atas = pembuatField(this.tengah, "Filter riwayat");
 		atas.style.display = "grid";
 		atas.style.gridTemplateColumns = "repeat(2,1fr)";
 		
@@ -1452,7 +1496,9 @@ class Riwayat {
 		const comboPeriode = pembuatCombo(atas, "- Pilih periode -", ["Hari ini", "Minggu ini", "Bulan ini", "Bulan lalu"]);
 		const comboOperator = pembuatCombo(atas, "- Pilih operator -", [...new Set(users.map(p => p.nama))]);
 		const cari = makeEntry("Masukkan nomor transaksi...", "text", atas);
-		cari.style.gridColumn = "1/-1";		
+		cari.style.gridColumn = "1/-1";
+		const judul = atas.firstElementChild;
+		if (judul) judul.style.gridColumn = "1/-1";
 		this.utama = makeParent("frame", this.tengah);		
 		for (const c of [comboPeriode, comboOperator]) {
 			c.onchange = () => this.filterRiwayat(comboPeriode, comboOperator);
@@ -1469,13 +1515,15 @@ class SetupKiri {
 	async daftarProduk() {
 		this.produk = await getData("produk");
 		const p = pembuatJendela();
-		makeLabel("Daftar produk", "teks", p);
+		makeLabel("Daftar produk", "jdl", p);
+		makeLabel(`Total produk terdaftar: ${this.produk.length}`, "biasa", p);
 		const pr1 = makeParent("container-horizontal", p);
 		this.cari = entryMaker("Masukkan nama atau barcode...", "text", "Pictures/cari.png", pr1);
 		makeButton("btn", "Cari", null, null, pr1);
-		const pr2 = makeParent("container", p);
-		this.cari.oninput = () => this.cariProduk(pr2, this.cari.value.trim());
-		this.cariProduk(pr2);
+		const pr2 = pembuatField(p, "Hasil");
+		const isi = polos(pr2);
+		this.cari.oninput = () => this.cariProduk(isi, this.cari.value.trim());
+		this.cariProduk(isi);
 		this.cari.addEventListener("keydown", (e) => {
 			if (["Enter", "ArrowDown"].includes(e.key)) {
 				e.preventDefault();
@@ -1504,7 +1552,8 @@ class SetupKiri {
 				<th>Aksi</th>
 			</tr>
 		`);
-		parent.appendChild(tabelProduk);
+		makeLabel(`Menampilkan ${Math.min(forShow.length, 10)} dari ${forShow.length} produk`, "biasa", parent);
+		tabelGulir(parent, tabelProduk);
 		for (const item of forShow.slice(0,10)) {
 			const tr = document.createElement("tr");
 			tr.innerHTML = `
@@ -1539,13 +1588,17 @@ class SetupKiri {
 	async pembayaran() {
 		const data = await getData("media_bayar");
 		const parent = pembuatJendela();
-		const inputRekening = pembuatCombo(parent, "- Pilih media bayar -", [...new Set(data.map(p => `${p.nama_pemilik} - ${p.bank}`))]);
+		const seksi = pembuatField(parent, "Pembayaran non tunai");
+		makeLabel("Pilih media bayar untuk menampilkan QR dan nomor rekening", "biasa", seksi);
+		const inputRekening = pembuatCombo(seksi, "- Pilih media bayar -", [...new Set(data.map(p => `${p.nama_pemilik} - ${p.bank}`))]);
 		const img = document.createElement("img");
 		img.className = "image";
 		img.loading = "lazy";
 		img.alt = "Gambar QR";
-		parent.appendChild(img);
-		const labelInfo = makeButton("btn", "", null, null, parent);
+		img.style.alignSelf = "center";
+		img.style.maxWidth = "100%";
+		seksi.appendChild(img);
+		const labelInfo = makeButton("btn", "", null, null, seksi);
 		labelInfo.style.background = "transparent";
 		labelInfo.style.fontSize = "1.3rem";
 		labelInfo.style.color = primary;
@@ -1585,16 +1638,18 @@ class SetupKiri {
 		for (const item of data) {
 			const keranjang = JSON.parse(item.keranjang);
 			const total = keranjang.reduce((sum,b) => sum + (b.harga * b.qty), 0);
-			const prt = makeParent("container", parent);
+			const prt = pembuatField(parent, item.nama_pembeli || item.no);
+			prt.style.minWidth = "0";
 			const fr = makeParent("container", prt);
 			fr.style.display = "grid";
-			fr.style.gridTemplateColumns = "repeat(3,1fr)";
+			fr.style.gridTemplateColumns = "minmax(0,1fr) auto minmax(0,1.3fr)";
 			fr.style.border = "none";
 			for (const [k,v] of [
 				["Sudah dibayar", formatMataUang(item.jumlah_dibayar)],
 				["Nama pembeli", item.nama_pembeli],
 				["Nomor transaksi", item.no],
 				["Total belanja", formatMataUang(total)],
+				["Jumlah item", String(keranjang.reduce((sum, b) => sum + Number(b.qty), 0))],
 				["Status", item.status]
 			]) {
 				makeLabel(k, "teks", fr);
@@ -1605,7 +1660,7 @@ class SetupKiri {
 				item["qty"] = String(item["qty"]);
 				
 			const tabel = pembuatTabel(
-				prt,
+				gulir(prt),
 				["Id produk", "Barcode", "Nama", "Qty", "Harga"],
 				["id", "barcode", "nama", "qty", "harga"],
 				keranjang
@@ -1665,6 +1720,7 @@ class SetupKiri {
 			input["nama pembeli"].value = infoCadangan.pembeli;
 			input["jumlah dibayar"].value = infoCadangan.sudah_bayar;
 		}
+		makeLabel(`Jumlah produk di keranjang: ${keranjang.length}`, "biasa", p);
 		makeButton("btn", "Simpan", () => this.simpanKeranjang(noTrans, input), null, p);
 	}
 	
@@ -1673,6 +1729,7 @@ class SetupKiri {
 		const parent = document.getElementById("tengah");
 		parent.innerHTML = "";
 		const tab = makeParent("container-horizontal", parent);
+		kisi(tab, "repeat(2, 1fr)");
 		const utama = makeParent("frame", parent);
 		pembuatButton(tab, [
 			["btns", "Semua", () => this.tampilkanSimpanan(utama, data)],
@@ -1689,6 +1746,10 @@ class SetupKiri {
 		logo.style.width = "50px";
 		logo.style.height = "50px";
 		logo.style.borderRadius = "50%";
+	
+		const menu = makeLabel("Menu", "teks", this.kiri);
+		menu.style.color = surface;
+		menu.style.opacity = "0.7";
 	
 		pembuatButtonGambar(this.kiri, [
 			["btns", "Transaksi", () => trx.setup(), "Pictures/sell.png"],
@@ -1748,7 +1809,16 @@ document.addEventListener("click", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-	if (e.ctrlKey && e.key.toLowerCase() === "s") {
+	if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "p") {
+		e.preventDefault();
+		setKir.pembayaran();
+	} else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "r") {
+		e.preventDefault();
+		ret.setup();
+	} else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "s") {
+		e.preventDefault();
+		setKir.simpananBaru();
+	} else if (e.ctrlKey && e.key.toLowerCase() === "s") {
 		e.preventDefault();
 		showPopup();
 	} else if (e.ctrlKey && e.key.toLowerCase() === "p") {
@@ -1760,15 +1830,6 @@ document.addEventListener("keydown", (e) => {
 	} else if (e.ctrlKey && e.key.toLowerCase() === "k") {
 		e.preventDefault();
 		kalk.setup();
-	} else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "p") {
-		e.preventDefault();
-		setKir.pembayaran();
-	} else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "r") {
-		e.preventDefault();
-		ret.setup();
-	} else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "s") {
-		e.preventDefault();
-		setKir.simpananBaru();
 	}
 });
 

@@ -23,6 +23,8 @@ const listTanggal = [
 const listWaktu = ["H:m:s", "H/m/s", "H.m.s", "H:m", "H/m", "H.m"];
 
 const allowedMethods = [
+	"cairkan_gaji",
+	"edit_anggota_shift",
 	"tambah_shift",
 	"alihkan_saham",
 	"edit_investor",
@@ -2278,6 +2280,53 @@ class PostData {
 		this.req = req;
 	}
 	
+	async cairkan_gaji() {
+		const d = this.data;
+		try {
+			await pool.query(`
+				UPDATE pembayaran_gaji SET
+					gaji_terkumpul = gaji_terkumpul - $1,
+					gaji_dicairkan = gaji_dicairkan + $2
+				WHERE inisial_code = $3`, [d.nilai ?? 0, d.nilai ?? 0, d.inisial_code ?? ""]
+			);
+			return [{
+				stat: "Berhasil",
+				pesan: `Gaji ${d.nama} telah dicairkan senilai ${prettyMoney(d.nilai)}`
+			}, 200];
+		} catch (e) { return errorReturn(e); }
+	}
+	
+	async hapus_anggota_shift() {
+		const idShift = this.data.id_shift ?? "";
+		const inisialCode = this.data.inisial_code ?? "";
+		try {
+			const { rows: [data] } = await pool.query("SELECT anggota FROM shift WHERE id_shift = $1", [idShift]);
+			const anggota = JSON.parse(data.anggota);
+			const anggotaBaru = anggota.filter(p => p.inisial_code.toLowerCase() !== inisialCode.toLowerCase());
+			this.data = {
+				id_shift: idShift,
+				anggota: anggotaBaru
+			}
+			return await this.edit_anggota_shift();
+		} catch (err) { return errorReturn(err); }
+	}
+	
+	async edit_anggota_shift() {
+		const d = this.data;
+		const id = d.id_shift ?? "";
+		const anggota = d.anggota ?? [];
+		try {
+			await pool.query(`
+				UPDATE shift SET anggota = $1
+				WHERE id_shift = $2`, [JSON.stringify(anggota), id]
+			);
+			return [{
+				stat: "Berhasil",
+				pesan: "Anggota shift telah diperbarui"
+			}, 200];
+		} catch (e) { return errorReturn(e); }
+	}
+	
 	async tambah_shift() {
 		const d = this.data;
 		const data = d.data ?? {};
@@ -4513,7 +4562,7 @@ class PostData {
 			const tgl = d.kadaluarsa || "";
 			const tanggal = DateTime.fromFormat(tgl, "yyyy-M-d");
 			if (!tanggal.isValid) throw new Error("Format tanggal salah");
-			const exp = tanggal.toFormat("MM/dd/yy");
+			const exp = tanggal.toFormat("yyyy-MM-dd");
 			const idProduk = crypto.randomUUID().slice(0,8).replace("-","").toUpperCase();
 			
 			await client.query("BEGIN");

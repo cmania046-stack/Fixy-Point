@@ -759,3 +759,60 @@
 2026-12-11 13:31:48.783 WIT [26128] LOG:  checkpoint complete: wrote 10 buffers (0.1%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=1.041 s, sync=0.005 s, total=1.088 s; sync files=11, longest=0.002 s, average=0.001 s; distance=27 kB, estimate=27 kB; lsn=0/4916F58, redo lsn=0/4916EC8
 2026-12-11 13:39:19.803 WIT [26128] LOG:  checkpoint starting: time
 2026-12-11 13:39:20.359 WIT [26128] LOG:  checkpoint complete: wrote 5 buffers (0.0%), wrote 0 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.517 s, sync=0.004 s, total=0.557 s; sync files=4, longest=0.002 s, average=0.001 s; distance=32 kB, estimate=32 kB; lsn=0/491F1E8, redo lsn=0/491F190
+2026-12-11 16:44:40.124 WIT [23023] LOG:  starting PostgreSQL 18.7 on arm-unknown-linux-androideabi, compiled by Android (16134705, +pgo, +bolt, +lto, +mlgo, based on r574158c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 9f872551d3c681d06fd303b36f16ed5c274735eb), 32-bit
+2026-12-11 16:44:40.126 WIT [23023] LOG:  listening on IPv4 address "127.0.0.1", port 5432
+2026-12-11 16:44:40.129 WIT [23023] LOG:  listening on Unix socket "/data/data/com.termux/files/usr/tmp/.s.PGSQL.5432"
+2026-12-11 16:44:40.254 WIT [23035] LOG:  database system was interrupted; last known up at 2026-12-11 13:39:20 WIT
+2026-12-11 16:44:40.448 WIT [23035] LOG:  database system was not properly shut down; automatic recovery in progress
+2026-12-11 16:44:40.456 WIT [23035] LOG:  redo starts at 0/491F190
+2026-12-11 16:44:40.456 WIT [23035] LOG:  invalid record length at 0/491F298: expected at least 24, got 0
+2026-12-11 16:44:40.456 WIT [23035] LOG:  redo done at 0/491F260 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+2026-12-11 16:44:40.472 WIT [23033] LOG:  checkpoint starting: end-of-recovery immediate wait
+2026-12-11 16:44:40.488 WIT [23033] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.006 s, sync=0.001 s, total=0.018 s; sync files=2, longest=0.001 s, average=0.001 s; distance=0 kB, estimate=0 kB; lsn=0/491F298, redo lsn=0/491F298
+2026-12-11 16:44:40.493 WIT [23023] LOG:  database system is ready to accept connections
+2026-12-11 19:50:30.440 WIT [23033] LOG:  checkpoint starting: time
+2026-12-11 19:50:30.901 WIT [23033] LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.415 s, sync=0.008 s, total=0.462 s; sync files=5, longest=0.006 s, average=0.002 s; distance=15 kB, estimate=15 kB; lsn=0/4923010, redo lsn=0/4922FB8
+2026-12-11 19:55:30.999 WIT [23033] LOG:  checkpoint starting: time
+2026-12-11 19:55:31.484 WIT [23033] LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.421 s, sync=0.004 s, total=0.486 s; sync files=5, longest=0.002 s, average=0.001 s; distance=15 kB, estimate=15 kB; lsn=0/4926F28, redo lsn=0/4926ED0
+2026-12-11 20:05:30.593 WIT [23033] LOG:  checkpoint starting: time
+2026-12-11 20:05:31.044 WIT [23033] LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.416 s, sync=0.003 s, total=0.452 s; sync files=5, longest=0.002 s, average=0.001 s; distance=16 kB, estimate=16 kB; lsn=0/492B098, redo lsn=0/492B040
+2026-12-11 20:13:37.720 WIT [23033] LOG:  checkpoint starting: time
+2026-12-11 20:13:38.176 WIT [23033] LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.421 s, sync=0.005 s, total=0.458 s; sync files=5, longest=0.002 s, average=0.001 s; distance=15 kB, estimate=16 kB; lsn=0/492ED58, redo lsn=0/492ED00
+2026-12-11 20:18:37.271 WIT [23033] LOG:  checkpoint starting: time
+2026-12-11 20:18:37.732 WIT [23033] LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.417 s, sync=0.003 s, total=0.461 s; sync files=5, longest=0.001 s, average=0.001 s; distance=15 kB, estimate=16 kB; lsn=0/4932CA0, redo lsn=0/4932C48
+2026-12-11 20:23:37.833 WIT [23033] LOG:  checkpoint starting: time
+2026-12-11 20:23:38.282 WIT [23033] LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.415 s, sync=0.004 s, total=0.450 s; sync files=5, longest=0.002 s, average=0.001 s; distance=9 kB, estimate=15 kB; lsn=0/4935160, redo lsn=0/4935108
+2026-12-12 06:10:11.096 WIT [22497] LOG:  starting PostgreSQL 18.7 on arm-unknown-linux-androideabi, compiled by Android (16134705, +pgo, +bolt, +lto, +mlgo, based on r574158c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 9f872551d3c681d06fd303b36f16ed5c274735eb), 32-bit
+2026-12-12 06:10:11.099 WIT [22497] LOG:  listening on IPv4 address "127.0.0.1", port 5432
+2026-12-12 06:10:11.104 WIT [22497] LOG:  listening on Unix socket "/data/data/com.termux/files/usr/tmp/.s.PGSQL.5432"
+2026-12-12 06:10:11.217 WIT [22507] LOG:  database system was interrupted; last known up at 2026-12-11 23:30:32 WIT
+2026-12-12 06:10:11.403 WIT [22507] LOG:  database system was not properly shut down; automatic recovery in progress
+2026-12-12 06:10:11.411 WIT [22507] LOG:  redo starts at 0/493F860
+2026-12-12 06:10:11.416 WIT [22507] LOG:  invalid record length at 0/49423A8: expected at least 24, got 0
+2026-12-12 06:10:11.416 WIT [22507] LOG:  redo done at 0/4942370 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+2026-12-12 06:10:11.431 WIT [22505] LOG:  checkpoint starting: end-of-recovery immediate wait
+2026-12-12 06:10:11.464 WIT [22505] LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.006 s, sync=0.004 s, total=0.035 s; sync files=7, longest=0.001 s, average=0.001 s; distance=10 kB, estimate=10 kB; lsn=0/49423A8, redo lsn=0/49423A8
+2026-12-12 06:10:11.472 WIT [22497] LOG:  database system is ready to accept connections
+2026-12-12 07:28:47.751 WIT [22505] LOG:  checkpoint starting: time
+2026-12-12 07:29:53.743 WIT [22505] LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=65.852 s, sync=0.095 s, total=65.993 s; sync files=5, longest=0.088 s, average=0.019 s; distance=11 kB, estimate=11 kB; lsn=0/4945170, redo lsn=0/4945118
+2026-12-12 09:06:12.839 WIT [22505] LOG:  checkpoint starting: time
+2026-12-12 09:06:13.291 WIT [22505] LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.421 s, sync=0.004 s, total=0.453 s; sync files=5, longest=0.002 s, average=0.001 s; distance=11 kB, estimate=11 kB; lsn=0/4947FE8, redo lsn=0/4947F90
+2026-12-12 11:49:42.079 WIT [22505] LOG:  checkpoint starting: time
+2026-12-12 11:49:42.743 WIT [22505] LOG:  checkpoint complete: wrote 6 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.624 s, sync=0.005 s, total=0.665 s; sync files=6, longest=0.002 s, average=0.001 s; distance=20 kB, estimate=20 kB; lsn=0/494D0D8, redo lsn=0/494D080
+2026-12-12 11:55:29.484 WIT [22505] LOG:  checkpoint starting: time
+2026-12-12 11:55:30.083 WIT [22505] LOG:  checkpoint complete: wrote 5 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.529 s, sync=0.014 s, total=0.603 s; sync files=5, longest=0.004 s, average=0.003 s; distance=12 kB, estimate=19 kB; lsn=0/49502C0, redo lsn=0/4950230
+2026-12-12 13:47:40.191 WIT [22505] LOG:  checkpoint starting: time
+2026-12-12 13:47:40.657 WIT [22505] LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.431 s, sync=0.003 s, total=0.467 s; sync files=5, longest=0.002 s, average=0.001 s; distance=4 kB, estimate=17 kB; lsn=0/49515B8, redo lsn=0/4951560
+2026-12-15 17:19:34.632 WIT [21789] LOG:  starting PostgreSQL 18.7 on arm-unknown-linux-androideabi, compiled by Android (16134705, +pgo, +bolt, +lto, +mlgo, based on r574158c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 9f872551d3c681d06fd303b36f16ed5c274735eb), 32-bit
+2026-12-15 17:19:34.638 WIT [21789] LOG:  listening on IPv4 address "127.0.0.1", port 5432
+2026-12-15 17:19:34.642 WIT [21789] LOG:  listening on Unix socket "/data/data/com.termux/files/usr/tmp/.s.PGSQL.5432"
+2026-12-15 17:19:34.748 WIT [21798] LOG:  database system was interrupted; last known up at 2026-12-15 09:34:39 WIT
+2026-12-15 17:19:35.280 WIT [21798] LOG:  database system was not properly shut down; automatic recovery in progress
+2026-12-15 17:19:35.289 WIT [21798] LOG:  redo starts at 0/4966890
+2026-12-15 17:19:35.294 WIT [21798] LOG:  invalid record length at 0/4968148: expected at least 24, got 0
+2026-12-15 17:19:35.294 WIT [21798] LOG:  redo done at 0/4968110 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+2026-12-15 17:19:35.307 WIT [21796] LOG:  checkpoint starting: end-of-recovery immediate wait
+2026-12-15 17:19:35.327 WIT [21796] LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.007 s, sync=0.005 s, total=0.022 s; sync files=6, longest=0.002 s, average=0.001 s; distance=6 kB, estimate=6 kB; lsn=0/4968148, redo lsn=0/4968148
+2026-12-15 17:19:35.334 WIT [21789] LOG:  database system is ready to accept connections
+2026-12-15 20:03:36.268 WIT [21796] LOG:  checkpoint starting: time
+2026-12-15 20:03:36.433 WIT [21796] LOG:  checkpoint complete: wrote 1 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.114 s, sync=0.002 s, total=0.166 s; sync files=2, longest=0.002 s, average=0.001 s; distance=0 kB, estimate=5 kB; lsn=0/4968580, redo lsn=0/4968528

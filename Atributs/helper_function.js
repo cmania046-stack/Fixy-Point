@@ -818,7 +818,7 @@ function makeTable(head) {
 }
 
 let _modalResolve = null;
-function modalShow(title, message, showInput = false) {
+function modalShow(title, message, showInput = false, tipe="text") {
     if (_modalResolve) {
         const prev = _modalResolve;
         _modalResolve = null;
@@ -834,7 +834,7 @@ function modalShow(title, message, showInput = false) {
         const input     = document.getElementById("modalInput");
         const btnOK     = document.getElementById("modalBtnOK");
         const btnCancel = document.getElementById("modalBtnCancel");
-
+		input.type = tipe;
         elTitle.textContent   = title;
         elMessage.textContent = message;
 

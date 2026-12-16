@@ -31,6 +31,7 @@
 	<div class="load-container" style="display: none;">
 		<div class="laptop"></div>
 		<p class="proses" id="proses">Processing...</p>
+		<button class="btn" onclick="hideLoad()">Batal</button>
 	</div>
 	
 	<div id="barcode" style="display: none;">
@@ -128,7 +129,7 @@
     <div class="custom-modal-content">
         <h3 id="modalTitle">Judul</h3>
         <p id="modalMessage">Pesan</p>
-        <input type="text" id="modalInput" placeholder="Masukkan sesuatu..." class="hidden">
+        <input id="modalInput" placeholder="Masukkan sesuatu..." class="hidden">
         <div class="modal-actions">
             <button id="modalBtnOK" class="btn">OK</button>
             <button id="modalBtnCancel" class="btn btn-cancel">Batal</button>
@@ -163,6 +164,8 @@ const gambarTema = document.getElementById("tema");
 const tm = localStorage.getItem("tema") ?? "terang";
 if (tm.toLowerCase() === "gelap") { gambarTema.src = "Pictures/gelap.png"; }
 else { gambarTema.src = "Pictures/terang.png"; }
+
+function hideLoad() { document.querySelector(".load-container").style.display = "none"; }
 
 function kenaPajak(harga,status=0,persen=0){
 	if (status === 1) {
@@ -1092,7 +1095,7 @@ class Pengguna {
 			
 			const menuFrame = pembuatField(this.kiri, "menu utama");
 			const btnMenu = [
-				["invisible-btn", "Tambah pengguna", userMenu.tambahPengguna, "Pictures/add_user.png"],
+				["invisible-btn", "Shift & Pengguna", () => { window.location.href = url + "shift_and_karyawan"; }/*userMenu.tambahPengguna*/, "Pictures/add_user.png"],
 				["invisible-btn", "Kelola Foto", () => this.kelolaQr(), "Pictures/kelola_gambar.png"],
 				["invisible-btn", "Media pembayaran", () => this.kelolaMediaBayar(), "Pictures/media_bayar.png"]
 			]
@@ -2599,7 +2602,7 @@ class Produk {
 	async tambahStok(id) {
 		const item = this.produk.find(p => String(p.id_produk) === String(id)) ?? null;
 		if (item) {
-			const tambah = await modalShow("Tambahan", "Masukkan tambahan stok untuk " + item.nama, true);
+			const tambah = await modalShow("Tambahan", "Masukkan tambahan stok untuk " + item.nama, true, "number");
 			if (tambah) {
 				const tambahan = safeInt(tambah);
 				const stok = item.jumlah + tambahan;
@@ -2637,19 +2640,20 @@ class Produk {
 		const item = this.produk.find(p => String(p.id_produk) === String(id)) ?? null;
 		if (item) {
 			const parent = pembuatJendela();
+			makeButton("invisible-btn", `Detail produk ${item.nama}`, ()=>{}, "Pictures/cari.png", parent);
 			const pr = makeParent("container");
 			pr.style.display = "grid";
 			pr.style.gridTemplateColumns = "repeat(3, 1fr)";
-
 			for (const [key, value] of Object.entries(item)) {
-				const labelKey = makeLabel(key.replace(/_/g, " "), "biasa");
+				const labelKey = makeLabel(capitalize(key.replace(/_/g, " ")), "biasa");
 				const titik = makeLabel(":", "biasa");
 				let val = "";
 				if (["harga_jual", "harga_beli", "harga_modal"].includes(key.toLowerCase())) {
 					val = formatMataUang(value);
-				} else {
-					val = String(value);
-				}
+				} else if (key.toLowerCase() === "kadaluarsa") {
+					const tgl = new Date(value);
+					val = `${mapHari[tgl.getDay()]}, ${tgl.getDate()} ${mapBulan[tgl.getMonth() + 1]} ${tgl.getFullYear()}`;
+				} else { val = String(value); }
 				const valLabel = makeLabel(val, "biasa");
 				for (const p of [labelKey, titik, valLabel]) {
 					pr.appendChild(p);
@@ -2658,31 +2662,25 @@ class Produk {
 			parent.appendChild(pr);
 		}
 	}
-	
-	cariProdukFunc(teks="") {
-		this.filterProduk = [];
-		for (const item of this.produk) {
-			if (
-				item.nama.toLowerCase().includes(teks.toLowerCase()) ||
-				item.barcode.includes(teks) ||
-				item.kategori.toLowerCase().includes(teks.toLowerCase())
-			) { this.filterProduk.push(item); }
-		}
-		this.sudahMuat = 0;
-		this.findProduk();
-	}
 
-	filterKategoriFunc(){
+	filterProdukData() {
 		const kategori = this.ktgr.value.toLowerCase();
-		if (["", "semua kategori"].includes(kategori)){
-			this.filterProduk = this.produk;
-			return this.findProduk();
-		}
+		let prd = this.produk;
+		if (!["", "semua kategori", "- pilih kategori -"].includes(kategori))
+			prd = this.produk.filter(p => p.kategori.toLowerCase() === kategori);
+		const cari = this.cariProduk.value.trim().toLowerCase();
+		const prd2 = prd.filter(
+			p =>
+			p.nama.toLowerCase().includes(cari) ||
+			p.kategori.toLowerCase().includes(cari) ||
+			p.barcode.toLowerCase().includes(cari) ||
+			p.id_produk.toLowerCase().includes(cari)
+		);
 		this.sudahMuat = 0;
-		this.filterProduk = this.produk.filter(a => a.kategori.toLowerCase() === kategori);
+		this.filterProduk = prd2;
 		this.findProduk();
 	}
-
+	
 	findProduk() {
 		if (this.sudahMuat >= this.filterProduk.length) return;
 		this.div.innerHTML = "";
@@ -2746,9 +2744,9 @@ class Produk {
 		const atas = makeParent("container-horizontal");
 		this.cariProduk = entryMaker("Cari produk...", "text", "Pictures/cari.png", atas);
 		const ktgr = [...new Set(this.produk.map(p => p.kategori))];
-		this.ktgr = pembuatCombo(atas, ktgr[0], ktgr.slice(1, ktgr.length));
-		this.ktgr.onchange = () => this.filterKategoriFunc();
-		this.cariProduk.oninput = () => this.cariProdukFunc(this.cariProduk.value.trim());
+		this.ktgr = pembuatCombo(atas, "- Pilih kategori -", ktgr);
+		this.ktgr.onchange = () => this.filterProdukData();
+		this.cariProduk.oninput = () => this.filterProdukData();
 		
 		this.div = makeParent("container");
 		this.btnNext = makeButton("btn", "Berikutnya", () => this.findProduk());
@@ -2945,29 +2943,31 @@ class Produk {
 	async kelolaGambarProduk() {
 		this.kanan.innerHTML = "";
 		const files = await getDt("get_files/folder_katalog");
-		this.kanan.appendChild(makeButton("btns", "Hapus semua", () => this.hapusSemuaGambar(files), "Pictures/hapus.png"));
+		makeButton("btns", "Hapus semua", () => this.hapusSemuaGambar(files), "Pictures/hapus.png", this.kanan);
 		const fr = makeParent("frame");
-
 		this.kanan.appendChild(fr);
+		
 		for (const path of files) {
 			const pathBagi = path.split(/[\\/]+/);
 			const nama = pathBagi.at(-1);
-			const gambar = await takePictures(nama, "folder_katalog");
-			const field = makeParent("container");
-			const pict = document.createElement("img");
-			pict.src = gambar;
-			pict.className = "image";
-			pict.loading = "lazy";
-			field.appendChild(pict);
-			field.appendChild(makeLabel(nama, "teks"));
-			pict.onclick = (e) => {
-				const p = makeFlyParent(e);
-				pembuatButtonGambar(p, [
-					["invisible-btn", "Hapus", () => this.hapusGambarProduk(path, nama), "Pictures/hapus.png"]
-				]);
-				document.body.appendChild(p);
+			if (!nama.endsWith("real.jpeg")) {
+				const gambar = await takePictures(nama, "folder_katalog");
+				const field = makeParent("container");
+				const pict = document.createElement("img");
+				pict.src = gambar;
+				pict.className = "image";
+				pict.loading = "lazy";
+				field.appendChild(pict);
+				field.appendChild(makeLabel(nama, "teks"));
+				pict.onclick = (e) => {
+					const p = makeFlyParent(e);
+					pembuatButtonGambar(p, [
+						["invisible-btn", "Hapus", () => this.hapusGambarProduk(path, nama), "Pictures/hapus.png"]
+					]);
+					document.body.appendChild(p);
+				}
+				fr.appendChild(field);
 			}
-			fr.appendChild(field);
 		}
 	}
 	
@@ -4451,27 +4451,20 @@ class Riwayat {
 		this.perMuat = 100;
 		
 		this.tengah.innerHTML = "";
-		const atas = makeParent("container");
-		atas.style.display = "grid";
-		atas.style.gridTemplateColumns = "repeat(3,1fr)";
-		const bawah = makeParent("container");
+		const atas = makeParent("container-horizontal", this.tengah);
+		const bawah = makeParent("container", this.tengah);
+		
 		const filterPeriode = pembuatCombo(atas, "Hari ini", ["Minggu ini", "Bulan ini", "Semua periode"]);
 		const filterOperator = pembuatCombo(atas, "Semua operator", [...new Set(this.pengguna.map(p => p.nama))]);
-		const filterTanggal = document.createElement("input");
-		filterTanggal.type = "date";
-		filterTanggal.className = "entry";
-		filterTanggal.value = new Date().toISOString().split('T')[0];
-		atas.appendChild(filterTanggal);
-		atas.appendChild(makeButton("btn", "Ambil data", () => this.getDataAktivitas(bawah, filterPeriode, filterOperator)));
-		atas.appendChild(makeButton("btn btn-cancel", "Filter tanggal", () => this.getDataTanggal(bawah, filterTanggal, filterOperator)));
-		const b = makeButton("btn", "Lainnya »", () => this.tampilkanAktivitas(bawah));
-		b.style.background = "transparent";
-		b.style.color = "black";
-		b.style.boxShadow = "none";
-		for (const item of [atas, bawah, b]) this.tengah.appendChild(item);
-		this.getDataAktivitas(bawah, filterPeriode, filterOperator);
+		const filterTanggal = makeEntry("", "date", atas);
+		
+		pembuatButton(atas, [
+			["btn btn-cancel", "Ambil data", () => this.getDataAktivitas(bawah, filterPeriode, filterOperator)],
+			["btn btn-cancel", "Filter tanggal", () => this.getDataTanggal(bawah, filterTanggal, filterOperator)]
+		]);
+		makeButton("btn", "Lainnya »", () => this.tampilkanAktivitas(bawah), null, this.tengah);
 	}
-	
+
 	async getDataTanggal(p, tanggal, opr) {
 		p.innerHTML = "";
 		const tgl = tanggal.value;
@@ -4647,49 +4640,33 @@ class Riwayat {
 	riwayatPenjualan() {
 		this.tengah.innerHTML = "";
 		resetJudul("Riwayat penjualan");
-		this.atas = makeParent("container");
-		this.atas.style.display = "grid";
-		this.atas.style.gridTemplateColumns = "repeat(3,1fr)";
+		this.atas = makeParent("container-horizontal", this.tengah);
+		this.bwh = makeParent("frame-khusus-produk", this.tengah);
 		
-		this.bwh = makeParent("frame-khusus-produk");
-		for (const item of [this.atas, this.bwh]) {
-			this.tengah.appendChild(item)
-		}
+		this.cariRiwayat = entryMaker("Masukkan nomor transaksi atau tanggal transaksi", "text", "Pictures/cari.png", this.atas);
 		this.periode = pembuatCombo(this.atas, "Hari ini", ["Minggu ini", "Bulan ini", "Semua periode"]);
 		this.operator = pembuatCombo(this.atas, "Semua operator", [...new Set(this.pengguna.map(p => p.nama))]);
-		this.cariRiwayat = entryMaker("Masukkan nomor transaksi atau tanggal transaksi", "text", "Pictures/cari.png", this.atas);
 		this.cariRiwayat.oninput = () => this.lihatDataRiwayat();
-		
-		for (const [kelas, teks, comm, pict] of [
+
+		pembuatButtonGambar(this.atas, [
 			["btn btn-cancel", "Opsi hapus", () => this.hapusSeluruhRiwayatPenjualan(), "Pictures/hapus.png"],
 			["btn btn-cancel", "Ekspor", null, "Pictures/download.png"]
-		]) {
-			const btn = makeButton(kelas, teks, comm, pict);
-			if (teks === "Ekspor") {
-				btn.onclick = (e) => this.menuEkspor(e);
-			}
-			this.atas.appendChild(btn);
-		}
+		]);
+		
+		const button = this.atas.querySelectorAll(".btn");
+		button[1].onclick = (e) => {
+			const parent = makeFlyParent(e);
+			pembuatButtonGambar(parent, [
+				["invisible-btn", "PDF", () => this.eksporFile("pdf"), "Pictures/pdf.png"],
+				["invisible-btn", "CSV", () => this.eksporFile("csv"), "Pictures/csv.png"]
+			]);
+		};
 		
 		this.periode.onchange = () => this.lihatDataRiwayat();
 		this.operator.onchange = () => this.lihatDataRiwayat();
 		this.lihatDataRiwayat();
 	}
-	
-	menuEkspor(e) {
-		const parent = makeParent("dropdown-overlay");
-		parent.style.display = "flex";
-		parent.style.flexDirection = "column";
-		parent.style.top = `${e.pageY}px`;
-		parent.style.left = `${e.pageX}px`;
-		document.body.appendChild(parent);
-		
-		pembuatButtonGambar(parent, [
-			["invisible-btn", "PDF", () => this.eksporFile("pdf"), "Pictures/pdf.png"],
-			["invisible-btn", "CSV", () => this.eksporFile("csv"), "Pictures/csv.png"]
-		]);
-	}
-	
+
 	async eksporFile(tipe) {
 		const prd = this.periode.value.toLowerCase();
 		const opr = this.operator.value.toLowerCase();
@@ -4716,70 +4693,6 @@ class Riwayat {
 }
 
 class Lainnya {
-	
-	async putar(lagu, daftarLagu) {
-		this.pemutar.src = await ambil_tipe_file(lagu);
-		this.judulLagu.textContent = lagu;
-		this.pemutar.play();
-		this.pemutar.addEventListener("ended", async () => {
-			const index = daftarLagu.indexOf(lagu);
-			if (index === daftarLagu.length) return;
-			const source = daftarLagu[(index + 1) % daftarLagu.length];
-			this.pemutar.src = await ambil_tipe_file(source);
-			this.judulLagu.textContent = source;
-			this.pemutar.play();
-		});
-	}
-	
-	async musik() {
-		this.b.innerHTML = "";
-		showPopupLoading();
-		const song = localStorage.getItem("musics");
-		let lagu = song ? JSON.parse(song) : [];
-		if (!lagu.length) {
-			const m = await getDt("ambil_file/mp3");
-			lagu = m;
-			localStorage.setItem("musics", JSON.stringify(m));
-		}
-		hidePopupLoading();
-		
-		this.judulLagu = makeLabel("", "teks", this.b);
-		this.pemutar = document.createElement("audio");
-		this.pemutar.controls = true;
-		for (const item of [this.judulLagu, this.pemutar])
-			item.style.alignSelf = "center";
-		this.pemutar.style.margin = "10px";
-		this.b.appendChild(this.pemutar);
-		
-		for (const item of lagu) {
-			const lbl = makeButton("invisible-btn", item, null, "Pictures/lagu.png", this.b);
-			lbl.style.gap = "15px";
-			lbl.onclick = () => this.putar(item, lagu);
-		}
-	}
-	
-	async refresh() {
-		showPopupLoading();
-		const m = await getDt("ambil_file/mp3");
-		const musik = localStorage.getItem("musics");
-		const ms = musik ? JSON.parse(musik) : [];
-		localStorage.setItem("musics", JSON.stringify(m));
-		hidePopupLoading();
-		await modalShow(berhasil, "Daftar lagu telah diperbarui");
-	}
-	
-	hiburan() {
-		this.tengah.innerHTML = "";
-		resetJudul("Hiburan");
-		const atas = makeParent("container-horizontal", this.tengah);
-		this.b = makeParent("container", this.tengah);
-		pembuatButtonGambar(atas, [
-			["invisible-btn", "Musik", () => this.musik(), "Pictures/lagu.png"],
-			["invisible-btn", "Refresh", () => this.refresh(), "Pictures/refresh.png"]
-		])
-		this.musik();
-	}
-	
 	async backup() {
 		resetJudul("Backup");
 		this.tengah.innerHTML = "";
@@ -6152,7 +6065,7 @@ class HakAkses {
 			'laporan penjualan', 'laporan keuangan', 'lainnya'
 		]);
 		this.lainnya = this.pembuatCek(this.bawah, "Lainnya", [
-			'hiburan', 'backup', 'hak akses', 'voucher'
+			'backup', 'hak akses', 'voucher'
 		]);
 	}
 	
@@ -7202,7 +7115,6 @@ function setProperties() {
 	
 	const prtLainnya = document.getElementById("sub-lainnya");
 	pembuatButtonGambar(prtLainnya, [
-		["btn", "Hiburan", async () => {await cek("hiburan", () => lain.hiburan())}, "Pictures/hiburan.png"],
 		["btn", "Backup", async () => {await cek("backup", () => lain.backup())}, "Pictures/backup.png"],
 		["btn", "Hak akses", async () => { await cek("hak akses", () => akses.setup()) }, "Pictures/hak_akses.png"],
 		["btn", "Voucher", async () => { await cek("voucher", () => voucher.setup()) }, "Pictures/voucher.png"]	

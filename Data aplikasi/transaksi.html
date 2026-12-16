@@ -1,0 +1,1778 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Transaksi</title>
+	<script>
+		let url = "http://localhost:3000/";
+		document.write(`<script src="${url}eruda.js"><\/script>`);
+		document.write(`<link rel="stylesheet" href="${url}style_terang.css">`);
+	</script>
+	<script>eruda.init();</script>
+</head>
+
+<body>
+
+<div id="struk" style="display: none;">
+	<h5 id="toko"></h5>
+	<p id="alamat"></p>
+	<p><span>Telp/WA: </span><span id="kontak"></span><p>
+	<p>==============================</p>
+	<p><span>Tgl: </span><span id="waktu"></span></p>
+	<p><span>No: </span><span id="no_trans"></span></p>
+	<p><span>Opr: </span><span id="operator"></span></p>
+	<br>
+	<p id="isi-keranjang"></p>
+	<p>==============================</p>
+	<p><span>Total: </span><span id="total"></span></p>
+	<p><span>Bayar: </span><span id="bayar"></span></p>
+	<p><span>Kembali: </span><span id="kembali"></span></p>
+	<p>==============================</p>
+	<p>Terima kasih telah berbelanja</p>
+	<br>
+	<img id="qr-struk" style="align-self: center; width: 40mm; height: 40mm" alt="">
+	<p>Silahkan datang kembali!....</p>
+	<div id="voucher-div" style="display: none;"></div>
+</div>
+	
+<div class="lc hidden" id="logincontainer">
+  	<div class="lc-content"></div>
+</div>
+  
+<div class="produk-pop hidden"></div>
+<div id="customModal" class="custom-modal hidden">
+	<div class="custom-modal-content">
+		<h3 id="modalTitle">Judul</h3>
+		<p id="modalMessage">Pesan</p>
+		<input type="text" id="modalInput" placeholder="Masukkan sesuatu..." class="hidden">
+		<div class="modal-actions">
+			<button id="modalBtnOK" class="btn">OK</button>
+			<button id="modalBtnCancel" class="btn btn-cancel">Batal</button>
+		</div>
+	</div>
+</div>
+
+<div class="load-container" style="display: none;">
+	<div class="laptop"></div>
+	<p class="proses" id="proses">Processing...</p>
+</div>
+
+<div id="utama">
+	<div id="kiri" class="hidden" style="z-index: 10;"></div>
+	<div id="kanan">
+		<div class="atas trx" id="atas">
+			<h3 id=".3" class="tt" onclick="showPopup()">&#x2630;</h3>
+			<div id="atas-parent" class="container-horizontal" style="padding: 1px; border: none;"></div>
+		</div>
+		<div class="tengah trx" id="tengah"></div>
+		<div class="bawah trx" id="bawah">
+			<div id="bawah-child" class="container-horizontal"></div>
+			<img class="kalk" id="kalk" style="width: 25px; height: 25px; display: block">
+			<img class="undo" id="undo" style="width: 25px; height: 25px; display: block">
+			<img class="redo" id="redo" style="width: 25px; height: 25px; display: block">
+		</div>
+	</div>
+<script src="helper_function.js"></script>
+<script src="string-math.min.js"></script>
+<script>
+let ex = false;
+let infoCadangan = {};
+let toko = "", alamatToko = "", kontakToko = "";
+let user = "Admin", inisialCode = "A02_122731", status = "", idDevice = "";
+const berhasil = "✅ Berhasil";
+const gagal = "❌ Gagal";
+const error = "⛔ Error";
+const pesanGagal = "Terjadi kesalahan saat mengunggah data.";
+const confirm = "❓Konfirmasi";
+let keranjang = [];
+let secondKeranjang = [];
+let formatUang = ["Rp", "kiri", ".", ",", "2"];
+const rootStyle = getComputedStyle(document.documentElement);
+function getStyle(name) { return rootStyle.getPropertyValue(name).trim(); }
+
+const kiriPanel = getStyle("--kiri-panel");
+const primary = getStyle("--primary");
+const primarySoft = getStyle("--primary-soft");
+const kiriBg = getStyle("--kiri-bg");
+const surface = getStyle("--surface");
+
+
+async function reedem(kode, krj) {
+	if (kosong(kode)) {
+		await modalShow(gagal, "Anda harus memasukkan kode voucher terlebih dahulu");
+		return null;
+	}
+	if (await modalShow(
+		confirm,
+		`Anda akan memakai voucher ${kode}. Harap tidak membatalkan transaksi setelah voucher dipakai. Voucher yang telah dipakai tidak bisa dikembalikan`
+	)) {
+		const cek = await postDataKedua("pakai_voucher", { kode_voucher: kode, keranjang: krj });
+		let data = null;
+		if (cek.stat.toLowerCase() === "berhasil") data = cek.data;
+		await message(cek);
+		return data;
+	}
+	return null;
+}
+
+function cekVoucher(ketentuan, voucher, cs, keranjang, totalBelanja, totalQty, nama, kontak) {
+	const sekarang = new Date();
+	let vc = {};
+	for (const item of ketentuan) {
+		const infoUmum = JSON.parse(item.info_umum);
+		const syaratKlaim = JSON.parse(item.syarat_klaim);
+		if (sekarang < new Date(infoUmum.start)) {
+			let lolos = false, lolosKedua = false;
+			if (syaratKlaim.penerima.toLowerCase() !== "semua pelanggan") {
+				const name = nama.value.trim().toLowerCase();
+				const contact = kontak.value.trim();
+				const poin = cs.find(p => 
+					p.nama.toLowerCase() === name &&
+					p.kontak === contact
+				)?.poin ?? 0;
+				if (poin >= syaratKlaim.min_poin &&
+					totalBelanja >= syaratKlaim.min_total &&
+					totalQty >= syaratKlaim.min_qty
+				) lolos = true;
+			} else {
+				if (
+					totalBelanja >= syaratKlaim.min_total &&
+					totalQty >= syaratKlaim.min_qty
+				) lolos = true;
+			}
+			let iter = 0;
+			
+			for (const produk of keranjang) {
+				if (syaratKlaim.produk_klaim.includes(produk.id)) {
+					iter += 1;
+					if (iter >= syaratKlaim.jumlah_beli) {
+						lolosKedua = true;
+						break;
+					}
+				}
+			}
+			
+			if (lolos && lolosKedua) vc[item.id_program] = infoUmum.nama + " - " + infoUmum.nilai;
+		}
+	}
+	if (kosong(vc)) return;
+	let forReturn = {};
+	document.querySelectorAll(".dropdown-overlay").forEach(item => {
+		item.classList.add("hidden");
+	});
+	const parent = makeParent("dropdown-overlay");
+	parent.style.display = "flex";
+	parent.style.flexDirection = "column";
+	parent.style.left = "20px";
+	parent.style.top = "100px";
+	document.body.appendChild(parent);
+	
+	const badge = makeLabel("x", "badge", parent);
+	badge.style.right = "5px";
+	badge.style.top = "5px";
+	badge.onclick = () => { parent.style.display = "none"; }
+	makeLabel("Dari daftar belanja Anda. Anda bisa mendapatkan salah satu dari voucher dibawah!", "teks", parent);
+	for (const [k, v] of Object.entries(vc)) {
+		const cek = makeCekTrx(parent, v);
+		forReturn[k] = cek;
+	}
+	return !(kosong(forReturn)) ? forReturn : null;
+}
+
+function showPopup() {
+	document.getElementById("kiri").classList.toggle("hidden");
+}
+
+function setupFrames() {
+	const kiri = document.getElementById("kiri");
+	document.getElementById("utama").style.background = kiriPanel;
+	kiri.style.background = kiriPanel;
+	kiri.style.position = "relative";
+	
+	const utama = document.getElementById("utama");
+	const kanan = document.getElementById("kanan");
+	for (const i of [utama, kanan]) i.style.gap = "0";
+}
+
+async function prepareIdDevice() {
+	const idev = localStorage.getItem("id_device") ?? "";
+	if (!idev.length) {
+		const id = await getDt("make_id_device");
+		localStorage.setItem("id_device", id.id);
+		idDevice = id.id;		
+	}
+	idDevice = idev;
+	const profil = await getData("profil");
+	if (!(kosong(profil))) {
+		const pr = profil[0];
+		toko = pr.nama ?? "";
+		alamatToko = pr.alamat ?? "";
+		kontakToko = pr.kontak ?? "";
+	}
+}
+
+function createNo() {
+	const tipe1 = String(inisialCode).slice(0,1).toUpperCase();
+	const tipe2 = Math.floor(Math.random() * 100) + 10;
+	const tipe3 = Math.floor(Math.random() * 900000) + 100000;
+	return String(tipe1) + String(tipe2) + "_" + String(tipe3);
+}
+
+async function cetakStruk(data, includingQr = true) {
+    try {
+        const keranjang = data.items || [];
+        const map = {
+            toko: toko,
+            alamat: alamatToko,
+            kontak: kontakToko,
+            waktu: new Date().toLocaleString("id-ID"),
+            no_trans: data.no_trans || "",
+            operator: data.operator,
+            total: formatMataUang(data.total || 0),
+            bayar: formatMataUang(data.bayar || 0),
+            kembali: formatMataUang(data.kembali || 0)
+        };
+        for (const [key, value] of Object.entries(map)) {
+            document.getElementById(key).textContent = value;
+        }
+
+        const isi = document.getElementById("isi-keranjang");
+        let for_isi = "";
+        for (const item of keranjang) {
+            for_isi += `${item.nama || ""} ${item.qty || 0}x = ${formatMataUang(item.subtotal_jual || 0)}<br>`;	
+        }
+        isi.innerHTML = for_isi;
+
+        if (includingQr) {
+            const elemenImg = document.getElementById("qr-struk");
+            elemenImg.style.display = "block";
+            const respon = await fetch(`${url}buat_qr_struk/${encodeURIComponent(data.no_trans || "")}`);
+            if (!respon.ok) throw new Error("Gagal ambil QR");
+            const blob = await respon.blob();
+            if (elemenImg.dataset.url) URL.revokeObjectURL(elemenImg.dataset.url);
+            const urlQr = URL.createObjectURL(blob);
+            elemenImg.dataset.url = urlQr;
+            elemenImg.src = urlQr;
+            await elemenImg.decode();
+        } else {
+            document.getElementById("qr-struk").style.display = "none";
+        }
+
+        const daftarVoucher = data.voucher || [];
+
+        if (daftarVoucher.length > 0) {
+            const idProgram = daftarVoucher[0];
+            const hasil = await postDataKedua("klaim_voucher", { id_program: idProgram });
+
+            if (hasil && hasil.stat && hasil.stat.toLowerCase() === "berhasil") {
+                const d = hasil.data;
+                d["id_program"] = idProgram;
+
+                const res = await fetch(url + "buat_qr_voucher", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(d),
+                    credentials: "include"
+                });
+                if (!res.ok) throw new Error("Terjadi kesalahan saat mengambil kode QR");
+
+                const blob = await res.blob();
+                const urlImg = URL.createObjectURL(blob);
+                const parent = document.getElementById("voucher-div");
+                parent.classList.remove("hidden");
+                parent.innerHTML = "";
+                
+                makeLabel("========== VOUCHER ===========", "teks", parent);
+                makeLabel(d.nama_voucher, "teks", parent);
+                const image = document.createElement("img");
+                image.src = urlImg;
+                image.style.width = "40mm";
+                image.style.height = "40mm";
+                parent.appendChild(image);
+                makeLabel(d.kode_voucher, "teks", parent);
+                makeLabel(d.tipe_voucher + " : " + (d.tipe_voucher.toLowerCase() === "diskon" ? d.nilai_voucher : formatMataUang(d.nilai_voucher)), "teks", parent);
+                makeLabel("Berlaku: " + d.berlaku, "teks", parent);
+                makeLabel("Tunjukkan QR Code ini ke kasir saat belanja berikutnya. Voucher tidak dapat diuangkan.", "teks", parent);
+                makeLabel(`Info lebih lanjut hubungi ${kontakToko}`, "teks", parent);
+                makeLabel("==============================", "teks", parent);
+				
+                image.onload = () => cetak("#struk");
+                image.onerror = () => cetak("#struk");
+            } else {
+                cetak("#struk");
+            }
+        } else {
+            cetak("#struk");
+        }
+
+    } catch (err) {
+        await modalShow(error, err);
+    }
+}
+
+function back(destination) {
+	window.location.href = destination;
+}
+
+class Login {
+	constructor() {
+		this.data = null;
+	}
+	
+	makeJudul(teks, parent) {
+		const jdl = makeLabel(teks, "jdl", parent);
+		jdl.style.alignSelf = "center";
+		jdl.style.fontSize = "24px";
+		jdl.style.fontWeight = "700";
+		jdl.style.color = "#1a1a1a";
+		jdl.style.letterSpacing = "1px";
+		jdl.style.marginBottom = "10px";
+	}
+	
+	makeTombol(teks, parent) {
+		const btn = makeButton("invisible-btn", teks, null, null, parent);
+		btn.style.display = "block";
+		btn.style.textAlign = "center";
+		return btn;
+	}
+	
+	async validasi(form){
+		if (ex) return; ex = true;
+		try {
+			const id = localStorage.getItem("id_device");
+			const us = form.username.value.trim();
+			const pw = form.password.value;
+			const hasil = await postDataKedua("periksa_login_web", {username: us, password: pw, idDevice: id});
+			if (hasil.stat.toLowerCase() == "berhasil"){
+				user = hasil.nama;
+				inisialCode = hasil.id;
+				status = hasil.status;
+				await prepareIdDevice();
+				setKir.setup();
+				trx.setup();
+			} else {
+				await modalShow(hasil.stat, hasil.pesan);
+			}
+		} finally { ex = false; }
+	}
+	
+	buildFrames() {
+		const p = makeParent("container", this.tengah);
+		p.style.width = "100%";
+		p.style.height = "100%";
+		p.style.justifyContent = "center";
+		p.style.alignItems = "center";
+		p.style.backgroundColor = "transparent";
+		p.style.border = "none";
+		
+		const logParent = makeParent("container", p);
+		logParent.style.backgroundColor = "#ffffff";
+		logParent.style.borderRadius = "12px";
+		logParent.style.boxShadow = "0 8px 24px rgba(0, 0, 0, 0.3)";
+		logParent.style.padding = "40px 30px";
+		logParent.style.gap = "5px";
+		logParent.style.width = "90%";
+		logParent.style.maxWidth = "400px";
+		logParent.style.border = "none";
+		
+		this.makeJudul("LOGIN FORM", logParent);
+		const form = this.pembuatHalamanLogin(logParent);
+		form["username"].focus();
+		form["password"].addEventListener("keydown", (e) => {
+			if (e.key === "Enter") this.validasi(form);
+		});
+		const btnLogin = makeButton("btn", "Login", () => this.validasi(form), null, logParent);
+	}
+	
+	pembuatHalamanLogin(p) {
+		makeLabel("Username", "teks", p);
+		const us = entryMaker("Masukkan nama pengguna...", "text", "Pictures/username.png", p);
+		makeLabel("Password", "teks", p);
+		const [prt, pw] = pwMaker("Masukkan kata sandi...", "password", "Pictures/eyebrow.png", p);
+		const img = prt.querySelector("img");
+		img.onclick = () => {
+			if (pw.type === "password") {
+				img.src = "Pictures/see.png";
+				pw.type = "text";
+			} else {
+				img.src = "Pictures/eyebrow.png";
+				pw.type = "password";
+			}
+		}
+		return { username: us, password: pw }
+	}
+	
+	async setup() {
+		this.tengah = document.getElementById("tengah");
+		this.tengah.innerHTML = "";
+		this.buildFrames();
+	}
+}
+
+class Transaksi {
+	constructor() {
+		this.isPending = false;
+		this.noTrans = "";
+		this.sudahBayar = 0;
+		this.namaPembeli = "";
+		this.nomorTelepon = "";
+		this.persenPajak = 0;
+		this.statusPajak = 0;
+		this.totalBelanja = 0;
+		this.hasilPencarian = [];
+		this.hasil = [];
+		this.arrUndo = [];
+		this.arrRedo = [];
+		this.dataPromo = null;
+		this.infoPembeli = null;
+		this.voc = null;
+		this.kodeVoucher = null;
+	}
+	
+	doUndo() {
+		if (keranjang.length) {
+			this.arrRedo.push(keranjang);
+			keranjang = [];
+		}
+		if (this.arrUndo.length > 0) {
+			const last = this.arrUndo.pop();
+			keranjang = last;
+			this.tambahkanSecondKeranjang();
+		}
+	}
+	
+	doRedo() {
+		if (keranjang.length) {
+			this.arrUndo.push(keranjang);
+			keranjang = [];
+		}
+		if (this.arrRedo.length > 0) {
+			const last = this.arrRedo.pop();
+			keranjang = last;
+			this.tambahkanSecondKeranjang();
+		}
+	}
+	
+	resetTransaksi() {
+		if (keranjang.length) this.arrUndo.push(keranjang);
+		keranjang = [];
+		infoCadangan = {};
+		secondKeranjang = [];
+		this.isPending = false
+		this.sudahBayar = 0;
+		this.namaPembeli = "";
+		this.nomorTelepon = "";
+		this.totalBelanja = 0;
+		this.hasilPencarian = [];
+		this.hasil = [];
+		this.dataPromo = null;
+		this.infoPembeli = null;
+		this.voc = null;
+		this.kodeVoucher = null;
+		this.generateNoTrans();
+		this.setPembayaran();
+		this.setLabelTotal();
+		this.tambahkanSecondKeranjang();
+		this.cari.focus();
+	}
+
+	tampilkanProduk() {
+		const wadah = document.querySelector(".produk-pop");
+		wadah.classList.remove("hidden");
+		wadah.innerHTML = "";
+		
+		wadah.style.inset = "0";
+		wadah.style.margin = "auto";
+		wadah.style.minWidth = "80%";
+
+		const tabel = makeTable(`
+			<tr>
+				<th>Barcode</th>
+				<th>Nama produk</th>
+				<th>Jumlah stok</th>
+				<th>Harga jual</th>
+				<th>Aksi</th>
+			</tr>
+		`);
+		wadah.appendChild(tabel);
+		for (const item of this.hasilPencarian.slice(0,10)) {
+			const tr = document.createElement("tr");
+			tr.innerHTML = `
+				<td>${item.barcode}</td>
+				<td>${item.nama}</td>
+				<td>${item.jumlah} ${item.satuan_jual}</td>
+				<td>${formatMataUang(item.harga_jual)}</td>
+				<td style="display: flex; gap: 5px; background: transparent;">
+					<input class="entry" type="number">
+					<button class="btn" onclick="trx.tambahKeranjang('${item.id_produk}', this.previousElementSibling.value)">Tambah</button>
+				</td>
+			`;
+			tabel.appendChild(tr);
+			const inp = tr.querySelector("input");
+			inp.enterKeyHint = "go";
+			inp.addEventListener("keydown", async (e) => {
+				if (e.key === "Enter") {
+					e.preventDefault();
+					const val = safeInt(inp.value.trim());
+					if (val <= 0) {
+						const inputs = tabel.querySelectorAll("input");
+						const idx = Array.from(inputs).indexOf(inp);
+						const next = inputs[idx+1] || this.cari;
+						next.focus();
+					} else { await this.tambahKeranjang(item.id_produk, val); }
+				}
+			});
+		}
+	}
+	
+	async tambahkanSecondKeranjang() {
+		this.dataPromo = null;
+		this.operasiSecondKeranjang();
+		this.totalBelanja = secondKeranjang.reduce((sum, a) => sum + a.subtotal_jual, 0);
+		this.setLabelTotal();
+		this.periksaVoucher();
+		this.lihatKeranjang();
+	}
+
+	getInfoPajak() { return [this.pajak[0]?.aktif ?? 0, this.pajak[0]?.persen ?? 0]; }
+	
+	operasiSecondKeranjang() {
+		secondKeranjang = [];
+		const [statusPajak, persenPajak] = this.getInfoPajak();
+		
+		for (const item of keranjang) {
+			const idProduk = item.id;
+			let qtySisa = item.qty ?? 0;
+			const nama = item.nama ?? "";
+			const barcode = item.barcode ?? "";
+			const harga = item.harga ?? 0;
+			
+			const findB = this.B.find(
+				p =>
+				p.id_produk === idProduk &&
+				p.min_beli <= qtySisa
+			) ?? null;
+			if (findB) {
+				const qtyB = Math.floor(qtySisa / findB.min_beli);
+				qtySisa %= findB.min_beli;
+				const hargaSatuan = kenaPajak(
+					findB.harga_jual,
+					statusPajak,
+					persenPajak
+				);
+				const subtotalModal = findB.harga_modal * qtyB;
+	
+				secondKeranjang.push({
+					"id": idProduk,
+					"nama": `${findB.nama} x${findB.min_beli}`,
+					"barcode": findB.barcode,
+					"qty": qtyB,
+					"qty_asli": qtyB * findB.min_beli,
+					"harga_jual": Math.round(hargaSatuan),
+					"subtotal_jual": Math.round(hargaSatuan * qtyB),
+					"harga_modal": Math.round(findB.harga_modal),
+					"subtotal_modal": Math.round(subtotalModal),
+					"laba": Math.round((findB.harga_jual * qtyB) - subtotalModal),
+					"harga_asli": Math.round(harga),
+					"potongan_tingkat": Math.round(
+						hitungPotonganTingkat(
+							harga,
+							findB.min_beli,
+							findB.harga_jual,
+							statusPajak,
+							persenPajak
+						) * qtyB
+					),
+					"potongan_diskon": Math.round(0),
+					"min_diskon": "",
+					"min_tingkat": findB.min_beli,
+					"tipe_promo": "tingkat",
+					"persen_pajak": persenPajak
+				});
+			}
+			const findA = this.A.find(
+				p => 
+				p.id_produk === idProduk &&
+				p.min_beli <= qtySisa
+			) ?? null;
+			if (findA) {
+				const qtyA = Math.floor(qtySisa / findA.min_beli);
+				qtySisa %= findA.min_beli;
+				const hargaSatuan = kenaPajak(
+					findA.harga_jual,
+					statusPajak,
+					persenPajak
+				);
+				const subtotalModal = findA.harga_modal * qtyA;
+	
+				secondKeranjang.push({
+					"id": idProduk,
+					"nama": `${findA.nama} x${findA.min_beli}`,
+					"barcode": findA.barcode,
+					"qty": qtyA,
+					"qty_asli": qtyA * findA.min_beli,
+					"harga_jual": Math.round(hargaSatuan),
+					"subtotal_jual": Math.round(hargaSatuan * qtyA),
+					"harga_modal": Math.round(findA.harga_modal),
+					"subtotal_modal": Math.round(subtotalModal),
+					"laba": Math.round((findA.harga_jual * qtyA) - subtotalModal),
+					"harga_asli": Math.round(harga),
+					"potongan_tingkat": Math.round(
+						hitungPotonganTingkat(
+							harga,
+							findA.min_beli,
+							findA.harga_jual,
+							statusPajak,
+							persenPajak
+						) * qtyA
+					),
+					"potongan_diskon": Math.round(0),
+					"min_diskon": "",
+					"min_tingkat": findA.min_beli,
+					"tipe_promo": "tingkat",
+					"persen_pajak": persenPajak
+				});
+			}
+			if (qtySisa > 0) {
+				const produkRow = this.produk.find(p => p.id_produk === idProduk) ?? null;
+				const hargaModal = produkRow ? produkRow.harga_modal : 0;
+				const subtotalModal = hargaModal * qtySisa;
+				
+				const findDiskon = this.diskon.find(
+					p =>
+					p.nama.toLowerCase() === nama.toLowerCase() &&
+					p.barcode === barcode &&
+					p.min <= qtySisa
+				) ?? null;
+				
+				if (findDiskon) {
+					const hargaSetelahDiskon =
+						findDiskon.harga_jual *
+						(1 - findDiskon.persen / 100);
+	
+					const hargaJual = kenaPajak(
+						hargaSetelahDiskon,
+						statusPajak,
+						persenPajak
+					);
+	
+					secondKeranjang.push({
+						"id": idProduk,
+						"nama": nama,
+						"barcode": barcode,
+						"qty": qtySisa,
+						"qty_asli": qtySisa,
+						"harga_jual": Math.round(hargaJual),
+						"subtotal_jual": Math.round(hargaJual * qtySisa),
+						"harga_modal": Math.round(hargaModal),
+						"subtotal_modal": Math.round(subtotalModal),
+						"laba": Math.round(
+							(hargaJual * qtySisa) - subtotalModal
+						),
+						"harga_asli": Math.round(harga),
+						"potongan_tingkat": Math.round(0),
+						"potongan_diskon": Math.round(
+							(findDiskon.harga_jual - hargaSetelahDiskon) * qtySisa
+						),
+						"min_diskon": findDiskon.min,
+						"min_tingkat": "",
+						"tipe_promo": "diskon",
+						"persen_pajak": persenPajak
+					});
+				} else {
+					const hargaJual = kenaPajak(
+						harga,
+						statusPajak,
+						persenPajak
+					);
+					secondKeranjang.push({
+						"id": idProduk,
+						"nama": nama,
+						"barcode": barcode,
+						"qty": qtySisa,
+						"qty_asli": qtySisa,
+						"harga_jual": Math.round(hargaJual),
+						"subtotal_jual": Math.round(hargaJual * qtySisa),
+						"harga_modal": Math.round(hargaModal),
+						"subtotal_modal": Math.round(subtotalModal),
+						"laba": Math.round(
+							(harga * qtySisa) - subtotalModal
+						),
+						"harga_asli": Math.round(harga),
+						"potongan_tingkat": Math.round(0),
+						"potongan_diskon": Math.round(0),
+						"min_diskon": "",
+						"min_tingkat": "",
+						"tipe_promo": "",
+						"persen_pajak": persenPajak
+					});
+				}
+			}
+		}	
+	}
+	
+	lihatKeranjang() {
+		document.querySelector(".produk-pop").classList.add("hidden");
+		const tbody = this.tabel.tBodies[0];
+		tbody.innerHTML = "";
+		this.cari.value = "";
+		for (const item of secondKeranjang) {
+			const tr = document.createElement("tr");
+			tr.innerHTML = `
+				<td>${item.barcode}</td>
+				<td>${item.nama}</td>
+				<td style="display: flex;">
+					<button class="btns2" onclick="trx.operasiQty('${item.id}', '-')"><img class="icon" src="Pictures/minus.png"></button>
+					<input type="number" id="input-qty" class="entry" value="${item.qty}"
+						onkeydown="if(event.key==='Enter') trx.editQty('${item.id}', this.value)">
+					<button class="btns2" onclick="trx.operasiQty('${item.id}', '+')"><img class="icon" src="Pictures/plus.png"></button>
+				</td>
+				<td>${formatMataUang(item.harga_jual)}</td>
+				<td>${formatMataUang(item.subtotal_jual)}</td>
+				<td>${item.tipe_promo}</td>
+				<td>
+					<img id="hapus-item" class="icon" onclick="trx.hapusKeranjang('${item.id}')">
+				</td>
+			`;
+			this.tabel.appendChild(tr);
+			tr.querySelector("#hapus-item").src = `Pictures/hapus.png`;
+		}
+		
+	}
+	
+	async editQty(id, qty){
+		const q = safeInt(qty);
+		if (q <= 0){ keranjang = keranjang.filter(a => String(a.id) !== String(id)); return this.tambahkanSecondKeranjang(); }
+		const findP = this.produk.find(produk => String(produk.id_produk) === String(id)) ?? Null;
+		if (findP.jumlah >= q){
+			const find = keranjang.find(a => String(a.id) === String(id)) ?? null;
+			if (find){
+				find.qty = q;
+				this.tambahkanSecondKeranjang();
+			}
+		} else { await modalShow(gagal, "Jumlah stok tidak cukup"); }
+	}
+	
+	hapusKeranjang(id) {
+		keranjang = keranjang.filter(p => String(p.id) !== String(id));
+		this.tambahkanSecondKeranjang();
+	}
+	
+	operasiQty(id, tipe) {
+		const item = keranjang.find(p => String(p.id) === String(id)) ?? null;
+		if (!item) {
+			return;
+		}
+		if (tipe === "-") {
+			if (item.qty > 0) {
+				item.qty -= 1;
+			}
+		} else {
+			const jumlah = this.produk.find(p => String(p.id_produk) === String(id))?.jumlah ?? 0;
+			if (item.qty < jumlah) {
+				item.qty += 1;
+			}
+		}
+		this.tambahkanSecondKeranjang();
+	}
+	
+	async tambahKeranjang(id, qtyInp) {
+		if (ex) return; ex = true;
+		try {
+			const qty = safeInt(qtyInp);
+			if (qty <= 0) {
+				await modalShow(gagal, "Invalid qty");
+				return;
+			}
+			const item = this.produk.find(p => String(p.id_produk) === String(id) || String(p.barcode) === String(id) || String(p.nama.toLowerCase()) === String(id.toLowerCase())) ?? null;
+			if (item) {
+				const foundKeranjang = keranjang.find(p => String(p.id) === String(item.id_produk)) ?? null;
+				if (foundKeranjang) {
+					const totalQty = foundKeranjang.qty + qty
+					if (totalQty > item.jumlah) {
+						await modalShow(gagal, "Stok produk tidak cukup");
+						return
+					}
+					foundKeranjang["qty"] = totalQty;
+				} else {
+					if (qty > item.jumlah) {
+						await modalShow(gagal, "Stok produk tidak cukup");
+						return
+					}
+					keranjang.push({
+						nama: item.nama,
+						barcode: item.barcode,
+						id: item.id_produk,
+						qty: qty,
+						harga: item.harga_jual
+					});
+				}
+			} else {
+				await modalShow(gagal, "Produk tidak ditemukan");
+				return;
+			}
+			this.tambahkanSecondKeranjang();
+		} finally {
+			document.querySelector(".produk-pop").classList.add("hidden");
+			hideWindow(); ex = false;
+		}
+	}
+	
+	searchProduk(teks="") {
+		this.hasilPencarian.length = 0;
+		if (teks === "") { document.querySelector(".produk-pop").classList.add("hidden"); return; }
+		for (const item of this.produk) {
+			if (
+				item.nama.toLowerCase().includes(teks.toLowerCase()) ||
+				item.barcode.includes(teks) ||
+				item.id_produk.includes(teks) ||
+				item.kategori.toLowerCase().includes(teks.toLowerCase())
+			) {
+				this.hasilPencarian.push(item);
+			}
+		}
+		this.tampilkanProduk();
+	}
+	
+	setupAtas() {
+		this.atas.innerHTML = "";
+		this.cari = entryMaker("Masukkan barcode atau nama...", "text", "Pictures/cari.png", this.atas);
+		this.cari.enterKeyHint = "go";
+		const infoImg = [
+			["refresh.png", () => this.resetTransaksi()],
+			["kembali.png", () => this.setup()]
+		];
+		for (const [name, command] of infoImg) {
+			const img = document.createElement("img");
+			img.className = "icon";
+			img.src = `Pictures/${name}`;
+			img.style.margin = "0 10px";
+			img.onclick = () => {
+				setTimeout(command, 300);
+			};
+			this.atas.appendChild(img);
+		}
+		
+		this.cari.oninput = () => this.searchProduk(this.cari.value.trim());
+		this.cari.addEventListener("keydown", async (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				const val = this.cari.value.trim();
+				if (val === "") { this.bayarInput.focus(); }
+				else {
+					const isBarcode = this.mapBarcode[val];
+					if (!isBarcode) {
+						const pop = document.querySelector(".produk-pop");
+						const allInp = pop.querySelectorAll("input");
+						if (allInp.length > 0)
+							setTimeout(() => { allInp[0].focus(); }, 0);
+					} else { await this.tambahKeranjang(val,1); }
+				}
+			} else if (e.key === "Tab") {
+				e.preventDefault();
+				const inputQty = this.tabel.querySelectorAll("#input-qty");
+				if (inputQty.length > 0){
+					inputQty[0].focus();
+				}
+			} else if (e.ctrlKey && e.key.toLowerCase() === "p") {
+				this.infoPembeli["nama pembeli"].focus();
+			}
+		});
+		this.cari.focus();
+	}
+
+	setupBawah() {
+		const p = document.getElementById("bawah-child");
+		p.style.border = "none";
+		p.style.background = "transparent";
+		p.innerHTML = "";
+
+		this.termasukPajak = makeCekTrx(p, "Termasuk pajak");
+		this.labelNoTrans = makeLabel(`No: ${this.noTrans}`, "teks", p);
+		
+		for (const [id, pict, command] of [
+			["kalk", "kalkulator.png", () => kalk.setup()],
+			["undo", "undo.png", () => this.doUndo()],
+			["redo", "redo.png", () => this.doRedo()]
+		]) {
+			const doc = document.getElementById(id);
+			doc.src = `Pictures/${pict}`;
+			doc.style.margin = "0 10px";
+			doc.onclick = () => {
+				setTimeout(command, 300);
+			};
+		}
+		this.bawah.querySelectorAll(".label-data").forEach(item => {
+			item.style.color = "black";
+		});
+		let aktif = false;
+		if (!(kosong(this.pajak))) {
+			aktif = [true, 1].includes(this.pajak[0].aktif) ? true : false;
+		}
+		this.termasukPajak.checked = aktif;
+		this.termasukPajak.onchange = () => this.aktifkanPajak();
+	}
+	
+	setupTengah() {
+		const pr = makeParent("container", this.tengah);
+		this.tabel = makeTable(`
+			<tr>
+				<th>Barcode</th>
+				<th>Nama produk</th>
+				<th>Qty</th>
+				<th>Harga</th>
+				<th>Subtotal</th>
+				<th>Tipe promo</th>
+				<th>Aksi</th>
+			</tr>
+		`);
+		pr.appendChild(this.tabel);
+
+		const prt = makeParent("container-horizontal", this.tengah);
+		prt.style.alignItems = "flex-start";
+		prt.classList.add("trx-sticky");
+		this.kiriInfo = makeParent("container", prt);
+		this.kananInfo = makeParent("container", prt);
+
+		const sesuaikan = () => {
+			prt.style.bottom = this.bawah.offsetHeight + "px";
+		};
+		sesuaikan();
+		new ResizeObserver(sesuaikan).observe(this.bawah);
+	}
+	
+	setLabelTotal() {
+		this.kananInfo.innerHTML = "";
+		const hargaAsli = this.statusPajak === 1 ?
+			this.totalBelanja / (1 + this.persenPajak / 100) :
+			this.totalBelanja;
+		const kenaPajak = this.totalBelanja - hargaAsli;
+		const forTotal = this.totalBelanja - this.sudahBayar;
+		
+		this.labelAsli = makeLabel(`Subtotal: ${formatMataUang(Math.round(hargaAsli))}`, "teks", this.kananInfo);
+		this.labelPpn = makeLabel(`PPN ${this.persenPajak}%: ${formatMataUang(Math.round(kenaPajak))}`, "teks", this.kananInfo);
+		this.labelSudahBayar = makeLabel(`Sudah dibayar: ${formatMataUang(this.sudahBayar)}`, "teks", this.kananInfo);
+		
+		for (const i of [this.labelSudahBayar, this.labelPpn, this.labelAsli]) {
+		 i.style.padding = "2px";
+		 i.style.fontWeight = "450";
+		 i.style.fontSize = ".95rem";
+		}
+		
+		this.labelTotal = makeLabel(`Total: ${formatMataUang(forTotal)}`, "jdl", this.kananInfo);
+		this.labelTotal.style.fontSize = "1.3rem";
+		this.labelTotal.style.fontWeight = "700";
+		
+		this.bayarInput = entryMaker("Jumlah pembayaran", "text", "Pictures/banknotes.png", this.kananInfo);
+		this.bayarInput.inputMode = "numeric";
+		this.bayarInput.value = "Rp0";
+		this.bayarInput.oninput = () => {
+			const val = safeFloat(this.bayarInput.value.trim().replaceAll("Rp","").replaceAll(".",""));
+			this.bayarInput.value = formatMataUang(val);
+			this.hitungKembalian(safeFloat(this.bayarInput.value.trim().replaceAll("Rp","").replaceAll(".","")));
+		}
+		this.bayarInput.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") this.transaksiSelesai();
+		});
+		
+		makeButton("btn", "Selesai", () => this.transaksiSelesai(), null, this.kananInfo);
+	}
+	
+	async transaksiSelesai() {
+		if (ex) return; ex = true;
+		try {
+			if (kosong(secondKeranjang)) {
+				await modalShow(gagal, "Keranjang kosong");
+				return;
+			}
+			
+			const voucher = pecahCek(this.voc);
+			if (voucher.length > 1) {
+				await modalShow(gagal, "Anda tidak diizinkan mengklaim lebih dari satu voucher dalam sekali transaksi");
+				return;
+			}
+			
+			let bayar = safeFloat(this.bayarInput.value.trim().replaceAll("Rp","").replaceAll(".","")) + this.sudahBayar;
+			const ada = this.dataPromo && this.dataPromo.potongan;
+			const dipakai = ada && this.dataPromo.potongan <= this.totalBelanja;
+			if (dipakai) {
+				bayar += this.dataPromo.potongan;
+			}
+			if (!ada) {
+				if (this.kodeVoucher && this.kodeVoucher.length) {
+					if (await modalShow(confirm, `Voucher ${this.kodeVoucher} masih tersedia untuk digunakan. Pakai sekarang?`)) {
+						await this.reedemVoucher(this.kodeVoucher);
+						return;
+					}
+				}
+			}
+			if (ada && !dipakai) {
+				if (!(await modalShow(confirm, `Voucher tersedia namun total belanja kurang dari potongan. Apakah Anda ingin lanjutkan tanpa memakai voucher?`))) return;
+			}
+			if (bayar < this.totalBelanja) {
+				await modalShow(gagal, "Pembayaran tidak cukup");
+				return;
+			}
+			const kembali = bayar - this.totalBelanja;
+		
+			const namaPembeli = this.infoPembeli["nama pembeli"].value.trim();
+			const kontakPembeli = this.infoPembeli["nomor telepon"].value.trim();
+			const pembeli = `${namaPembeli} ${kontakPembeli}`;
+			const data = {
+				items: secondKeranjang,
+				total: this.totalBelanja,
+				bayar: bayar,
+				kembali: kembali,
+				sumber: String(idDevice),
+				operator: String(user),
+				no_trans: this.noTrans,
+				pembeli: pembeli,
+				is_pending: this.isPending,
+				voucher: voucher,
+				data_promo: dipakai ? this.dataPromo : null
+			}
+			try {
+				const res = await fetch(`${url}penjualan_campuran`, {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json"
+					},
+					body: JSON.stringify(data)
+				});
+				
+				const pesan = await res.json();
+				if (pesan.stat.toLowerCase() === "berhasil") {
+					if (await modalShow(pesan.stat, pesan.pesan, false)) {
+						await cetakStruk(data);
+						this.resetTransaksi();
+					} else { this.resetTransaksi(); }
+				} else { await modalShow(pesan.stat, pesan.pesan); }
+			} catch {
+				const trxOff = localStorage.getItem("transaksi_offline");
+				const trans = trxOff ? JSON.parse(trxOff) : [];
+				trans.push(data);
+				localStorage.setItem("transaksi_offline", JSON.stringify(trans));
+				if (await modalShow("Tersimpan", "Koneksi server terganggu. Riwayat transaksi telah disimpan sementara. Cetak struk penjualan?", false)) {
+					await cetakStruk(data, false);
+					this.resetTransaksi();
+				} else { this.resetTransaksi(); }
+			}
+		} finally { ex = false; }
+	}
+	
+	async aktifkanPajak() {
+		const cek = this.termasukPajak.checked;
+		await postDataKedua("pajak_selalu_aktif", {aktif: cek});
+		this.statusPajak = cek === true ? 1 : 0;
+	}
+	
+	hitungKembalian(bayar) {
+		if (bayar === 0) {
+			this.labelTotal.textContent = `Total: ${formatMataUang(this.totalBelanja)}`;
+			this.labelTotal.style.color = primary;
+			return;
+		}
+		let pay = bayar;
+		if (this.dataPromo && this.dataPromo.potongan)
+			pay += this.dataPromo.potongan <= this.totalBelanja ? this.dataPromo.potongan : 0;
+			
+		const totalAsli = this.totalBelanja - this.sudahBayar;
+		const kembali = pay - totalAsli;
+		let warna = kembali >= 0 ? "green" : "red";
+		this.labelTotal.textContent = `Kembali: ${formatMataUang(kembali)}`;
+		this.labelTotal.style.color = warna;
+	}
+
+	async reedemVoucher(kode) {
+		this.dataPromo = await reedem(kode, secondKeranjang);
+		if (this.dataPromo && this.dataPromo.potongan) {
+			const tb = this.totalBelanja - this.sudahBayar - this.dataPromo.potongan;
+			if (this.sudahBayar === 0) {
+				this.labelTotal.textContent = `Total: ${formatMataUang(tb)}`;
+			} else {
+				this.labelTotal.textContent = `Belum dibayar: ${formatMataUang(tb)}`;
+			}
+			this.kodeVoucher = kode;
+		}
+	}
+	
+	setPembayaran() {
+		this.kiriInfo.innerHTML = "";
+		this.infoPembeli = pembuatEntry(this.kiriInfo, [
+			["nama pembeli", "Nama pembeli...", "text"],
+			["nomor telepon", "Nomor telepon...", "number"]
+		]);
+		const reedemFr = makeParent("container-horizontal", this.kiriInfo);
+		const kodeInput = entryMaker("Masukkan kode voucher...", "text", "Pictures/voucher.png", reedemFr);
+		makeButton("btn", "Reedem", () => this.reedemVoucher(kodeInput.value.trim()), null, reedemFr);
+		reedemFr.style.flexWrap = "nowrap";
+		reedemFr.style.border = "none";
+		reedemFr.style.padding = "3px";
+		const ikon = this.kiriInfo.querySelector("img");
+		ikon.style.background = primary;
+		ikon.style.borderRadius = "10px";
+	}
+	
+	generateNoTrans() {
+		this.noTrans = createNo();
+		this.labelNoTrans.textContent = `No: ${this.noTrans}`;
+	}
+	
+	cekInfoCadangan() {
+		if (kosong(infoCadangan)) return;
+		const i = infoCadangan;
+		this.isPending = i.is_pending;
+		this.infoPembeli["nama pembeli"].value = i.pembeli;
+		this.noTrans = i.no_trans;
+		this.sudahBayar = i.sudah_bayar;
+		this.labelNoTrans.textContent = this.noTrans;
+	}
+	
+	getNoTrans() { return this.noTrans; }
+	
+	periksaVoucher() {
+		this.voc = cekVoucher(
+			this.ketentuanData,
+			this.voucherData,
+			this.csData,
+			secondKeranjang,
+			secondKeranjang.reduce((sum, b) => sum + b.subtotal_jual,0),
+			secondKeranjang.reduce((sum, b) => sum + b.qty_asli,0),
+			this.infoPembeli["nama pembeli"],
+			this.infoPembeli["nomor telepon"]
+		);
+	}
+	
+	async setup() {
+		this.produk = await getData("produk", true);
+		this.pajak = await getData("pajak", true);
+		this.qr = await getData("status_qr", true);
+		this.A = await getData("tingkat_a", true);
+		this.B = await getData("tingkat_b", true);
+		this.diskon = await getData("produk_diskon", true);
+		
+		this.ketentuanData = await getData("ketentuan_voucher", true);
+		this.voucherData = await getData("vouchers_data", true);
+		this.csData = await getData("customer", true);
+		this.mapBarcode = Object.fromEntries(this.produk.map(p => [p.barcode, p]));
+		
+		if (!(kosong(this.pajak))) {
+			this.persenPajak = this.pajak[0].persen;
+			this.statusPajak = this.pajak[0].aktif;
+		}
+		this.atas = document.getElementById("atas-parent");
+		this.tengah = document.getElementById("tengah");
+		this.tengah.innerHTML = "";
+		this.bawah = document.getElementById("bawah");
+		hideWindow();
+		this.setupAtas();
+		this.setupBawah();
+		this.setupTengah();
+		this.generateNoTrans();
+		this.setLabelTotal();
+		this.setPembayaran();
+		this.cekInfoCadangan();
+		this.tambahkanSecondKeranjang();
+	}
+}
+
+class Retur {
+	async cariTransaksi(parent, parent2) {
+		const noTrans = this.inputRetur.value.trim().toLowerCase();
+		const data = await getData("riwayat_penjualan_campuran");
+		const transaksi = data.find(a => a.no_trans.toLowerCase() === noTrans) ?? null;
+		
+		if (!transaksi) { await modalShow(gagal, "Transaksi tidak tersedia"); return; }
+		this.keranjangRetur = [];
+		this.dt = transaksi;
+		parent.innerHTML = "";
+		let keranjang = [];
+		
+		const tabel1 = makeTable(`
+			<tr>
+				<th>Aspek</th>
+				<th>Value</th>
+			</tr>
+		`);
+		parent.appendChild(tabel1);
+		for (const [key, value] of Object.entries(transaksi)){
+			if (!["id", "no_trans", "data_belanja"].includes(key.toLowerCase())) {
+				let val = value;
+				if (["total", "total_laba", "bayar", "kembali", "kena_pajak"].includes(key.toLowerCase())) {
+					val = formatMataUang(Math.round(value));
+				}
+				const tr = document.createElement("tr");
+				tr.innerHTML = `
+					<td>${capitalize(key.replace(/_/g, " "))}</td>
+					<td>${val}</td>
+				`;
+				tabel1.appendChild(tr);	
+			} else if (key.toLowerCase() === "data_belanja") { keranjang = JSON.parse(value); }
+		}
+		if (keranjang.length > 0) {
+			parent2.innerHTML = "";
+			for (const item of keranjang) {
+				const field = pembuatField(parent2, item.nama);
+				const prt = makeParent("container");
+				prt.style.display = "grid";
+				prt.style.gridTemplateColumns = "repeat(3,1fr)";
+				field.appendChild(prt);
+				
+				for (const [key, val] of [
+					["Barcode", item.barcode],
+					["Qty", item.qty_asli],
+					["Harga jual", formatMataUang(item.harga_jual)],
+					["Subtotal", formatMataUang(item.subtotal_jual)]
+				]) {
+					prt.appendChild(makeLabel(key, "biasa"));
+					prt.appendChild(makeLabel(":", "biasa"));
+					prt.appendChild(makeLabel(val, "biasa"));
+				}
+				
+				const entryQty = makeEntry("Masukkan qty retur", "number");
+				entryQty.value = item.qty_asli.toString();
+				const btnRetur = makeButton("btn", "Tambah keranjang", () => this.tambahKeranjangRetur(entryQty, item));
+				for (const i of [entryQty, btnRetur]) { field.appendChild(i); }
+			}
+		}
+		const inputs = parent2.querySelectorAll("input");
+		if (inputs.length > 0) { inputs[0].focus(); }
+		inputs.forEach((item,i) => {
+			const produk = keranjang[i];
+			item.addEventListener("keydown", (e) => {
+				if (e.key === "Enter") {
+					e.preventDefault();
+					if (i < inputs.length - 1) { this.tambahKeranjangRetur(item, produk); inputs[i+1].focus(); }
+					else { this.tambahKeranjangRetur(item, produk); this.lookAtkeranjangRetur(); }
+				}
+			});
+		});
+	}
+	
+	async tambahKeranjangRetur(qty, item) {
+		const q = safeInt(qty.value.trim());
+		if (q <= 0) return;
+
+		const itemRetur = this.keranjangRetur.find(a => a.id === item.id) ?? null;
+		const sudahAda = itemRetur ? itemRetur.jumlah : 0;
+		const qtyTotal = sudahAda + q;
+		if (qtyTotal > item.qty_asli) return;
+		const qtySisa = item.qty_asli - qtyTotal;
+		let subtotalRetur = 0;
+		let tipePromo = (item.tipe_promo || "").toLowerCase();
+		if (tipePromo === "diskon") {
+			let batal = 0;
+			if (qtySisa < (item.min_diskon || 0)) {
+				batal = (item.potongan_diskon || 0) / item.qty_asli * qtySisa;
+			} subtotalRetur = qtyTotal * item.harga_jual - batal;
+		} else if (tipePromo === "tingkat") {
+			let batal = 0;
+			if (qtySisa < (item.min_tingkat || 0)) {
+				batal = (item.potongan_tingkat || 0) / item.qty_asli * qtySisa;
+			}
+			const kotor = item.harga_jual / item.qty_asli * qtyTotal;
+			subtotalRetur = kotor - batal;
+		} else { subtotalRetur = qtyTotal * item.harga_jual; }
+		
+		if (subtotalRetur > 0) {
+			if (itemRetur) {
+				itemRetur.jumlah = qtyTotal
+				itemRetur.subtotal = subtotalRetur	
+			} else {
+				this.keranjangRetur.push({
+					id: item.id,
+					nama: item.nama,
+					jumlah: qtyTotal,
+					subtotal: subtotalRetur
+				})
+			}
+			this.totalRetur = this.keranjangRetur.reduce((sum, a) => sum + a.subtotal, 0);
+			this.badgeRetur.textContent = this.keranjangRetur.length.toString();
+		}
+	}
+	
+	lookAtkeranjangRetur() {
+		const parent = pembuatJendela();
+		const tabel = makeTable(`
+			<tr>
+				<th>Nama</th>
+				<th>Jumlah retur</th>
+				<th>Subtotal</th>
+				<th>Aksi</th>
+			</tr>
+		`);
+		parent.appendChild(makeLabel("Total retur: " + formatMataUang(this.totalRetur), "jdl"));
+		parent.appendChild(tabel);
+		for (const item of this.keranjangRetur) {
+			const tr = document.createElement("tr");
+			tr.innerHTML = `
+				<td>${item.nama}</td>
+				<td>${item.jumlah}</td>
+				<td>${formatMataUang(item.subtotal)}</td>
+				<td>
+					<img id="hapus" class="icon" alt="" onclick="ret.hapusItemRetur('${item.id}', event)">
+				</td>
+			`;
+			tr.querySelector("#hapus").src = "Pictures/hapus.png";
+			tabel.appendChild(tr);
+		}
+		const inp = document.createElement("textarea");
+		inp.className = "entry";
+		inp.rows = "5";
+		inp.cols = "40";
+		const eksekusi = makeButton("btn", "Selesaikan", () => this.selesaikanRetur(inp.value.trim()));
+		parent.appendChild(makeLabel("Alasan retur", "jdl"));
+		parent.appendChild(inp);
+		parent.appendChild(eksekusi);
+		inp.focus();
+		const layarSentuh = window.matchMedia("(pointer: coarse)").matches;
+
+		if (!layarSentuh) {
+		    inp.addEventListener("keydown", (e) => {
+		        if (e.key === "Enter" && !e.shiftKey) {
+		            e.preventDefault();
+		            this.selesaikanRetur(inp.value.trim());
+		        }
+		    });
+		}
+	}
+	
+	async selesaikanRetur(alasan) {
+		const data = {
+			belanja: this.dt,
+			retur: this.keranjangRetur,
+			alasan: alasan,
+			operator: user,
+			sumber: idDevice
+		}
+		if (await modalShow(confirm, "Data retur siap. Selesaikan sekarang?")) {
+			const up = await postDataKedua("proses_retur", data);
+			await message(up);
+			this.setup();
+		}
+	}
+	
+	hapusItemRetur(id, e) {
+		e.stopPropagation();
+		this.keranjangRetur = this.keranjangRetur.filter(a => a.id !== id);
+		this.badgeRetur.textContent = String(this.keranjangRetur.length);
+		this.totalRetur = this.keranjangRetur.reduce((sum, b) => sum + b.subtotal, 0);
+		this.lookAtkeranjangRetur();
+	}
+	
+	
+	retur() {
+		this.tengah.innerHTML = "";
+		const atas = makeParent("container-horizontal", this.tengah);
+		this.inputRetur = entryMaker("Cari transaksi...", "text", "Pictures/cari.png", atas);
+		const keranjangRetur = makeButton("btns", "", () => this.lookAtkeranjangRetur(), "Pictures/checkout.png", atas);
+		keranjangRetur.style.position = "relative";
+		
+		this.badgeRetur = makeLabel(this.keranjangRetur.length.toString(), "badge", keranjangRetur);
+		const bawah = makeParent("container", this.tengah);
+		const bawah2 = makeParent("frame", this.tengah);
+
+		this.inputRetur.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") { e.preventDefault(); this.cariTransaksi(bawah, bawah2); }
+		});
+	}
+	
+	setup() {
+		this.keranjangRetur = [];
+		this.tengah = document.getElementById("tengah");
+		this.retur();		
+	}
+}
+
+class Riwayat {
+	constructor() {
+		this.tengah = document.getElementById("tengah");
+		this.dataFilter = [];
+	}
+	
+	tampilkanFilter(prd, opr) {
+		this.utama.innerHTML = "";
+		const jdl = makeLabel(`Riwayat penjualan ${opr} ${prd}`.toUpperCase(), "teks", this.utama);
+		jdl.style.gridColumn = "1/-1";
+		for (const i of this.dataFilter) {
+			const pp = makeParent("container", this.utama);
+			const pr = makeParent("container", pp);
+			const prt = makeParent("container", pp);
+			pr.style.display = "grid";
+			pr.style.gridTemplateColumns = "repeat(3, 1fr)";
+			
+			for (const [k,v] of Object.entries(i)) {
+				if (!["id", "created_at", "data_belanja"].includes(k.toLowerCase())) {
+					let val = v;
+					if (k.toLowerCase() === "status_pajak") { val = v === 1 ? "Termasuk pajak" : "Tidak termasuk pajak"; }
+					else if (k.toLowerCase() === "kena_pajak") { val = Math.round(v); }
+					
+					for (const it of [capitalize(k.replaceAll("_"," ")), ":", formatMataUang(val)]) {
+						makeLabel(it, "teks", pr);
+					}
+				}
+				if (k.toLowerCase() === "data_belanja") {
+					const krj = JSON.parse(v);
+					for (const k of krj) {
+						k.qty = String(k.qty);
+						k.qty_asli = String(k.qty_asli);
+						k.min_diskon = String(k.min_diskon);
+						k.min_tingkat = String(k.min_tingkat);
+						k.persen_pajak = `${k.persen_pajak}%`;
+					}
+					const header = Object.keys(krj[0]).map(p => capitalize(p.replace("_"," ")));
+					const body = Object.keys(krj[0]);
+					pembuatTabel(prt, header, body, krj);
+				}
+			}
+		}
+	}
+	
+	async filterRiwayat(prd, opr) {
+		const periode = prd.value.toLowerCase();
+		const operator = opr.value.toLowerCase();
+		//const riwayat = await getData("riwayat_penjualan_campuran");
+		const dataKirim = {
+			operator: operator,
+			periode: periode
+		}
+		const link = `get_riwayat_filter/${encodeURIComponent(JSON.stringify(dataKirim))}`;
+		this.dataFilter = await getDt(link);
+		this.tampilkanFilter(periode, operator);
+	}
+	
+	async setup() {
+		this.tengah.innerHTML = "";
+		const atas = makeParent("container", this.tengah);
+		atas.style.display = "grid";
+		atas.style.gridTemplateColumns = "repeat(2,1fr)";
+		
+		const users = await getData("users");
+		const comboPeriode = pembuatCombo(atas, "- Pilih periode -", ["Hari ini", "Minggu ini", "Bulan ini", "Bulan lalu"]);
+		const comboOperator = pembuatCombo(atas, "- Pilih operator -", [...new Set(users.map(p => p.nama))]);
+		const cari = makeEntry("Masukkan nomor transaksi...", "text", atas);
+		cari.style.gridColumn = "1/-1";		
+		this.utama = makeParent("frame", this.tengah);		
+		for (const c of [comboPeriode, comboOperator]) {
+			c.onchange = () => this.filterRiwayat(comboPeriode, comboOperator);
+		}
+	}
+}
+
+class SetupKiri {
+	constructor() {
+		this.produk = null;
+		this.kiri = document.getElementById("kiri");
+	}
+	
+	async daftarProduk() {
+		this.produk = await getData("produk");
+		const p = pembuatJendela();
+		makeLabel("Daftar produk", "teks", p);
+		const pr1 = makeParent("container-horizontal", p);
+		this.cari = entryMaker("Masukkan nama atau barcode...", "text", "Pictures/cari.png", pr1);
+		makeButton("btn", "Cari", null, null, pr1);
+		const pr2 = makeParent("container", p);
+		this.cari.oninput = () => this.cariProduk(pr2, this.cari.value.trim());
+		this.cariProduk(pr2);
+		this.cari.addEventListener("keydown", (e) => {
+			if (["Enter", "ArrowDown"].includes(e.key)) {
+				e.preventDefault();
+				const inputs = pr2.querySelectorAll("input");
+				if (inputs.length) inputs[0].focus();
+			}
+		});
+		this.cari.focus();		
+	}
+	
+	cariProduk(parent, val="") {
+		parent.innerHTML = "";
+		const forShow = this.produk.filter(
+			p =>
+			p.nama.toLowerCase().includes(val.toLowerCase()) ||
+			p.kategori.toLowerCase().includes(val.toLowerCase()) ||
+			p.barcode.includes(val) ||
+			p.id_produk.includes(val)
+		);
+		 const tabelProduk = makeTable(`
+			<tr>
+				<th>Barcode</th>
+				<th>Nama produk</th>
+				<th>Jumlah stok</th>
+				<th>Harga jual</th>
+				<th>Aksi</th>
+			</tr>
+		`);
+		parent.appendChild(tabelProduk);
+		for (const item of forShow.slice(0,10)) {
+			const tr = document.createElement("tr");
+			tr.innerHTML = `
+				<td>${item.barcode}</td>
+				<td>${item.nama}</td>
+				<td>${item.jumlah} ${item.satuan_jual}</td>
+				<td>${formatMataUang(item.harga_jual)}</td>
+				<td style="display: flex; gap: 10px;">
+					<input class="entry" type="number">
+					<button class="btn" onclick="trx.tambahKeranjang('${item.id_produk}', this.previousElementSibling.value)">Tambah</button>
+				</td>
+			`;
+			tabelProduk.appendChild(tr);
+			const inp = tr.querySelector("input");
+			inp.addEventListener("keydown", async (e) => {
+				if (["Enter", "ArrowDown"].includes(e.key)) {
+					e.preventDefault();
+					const nilai = safeInt(inp.value.trim());
+					if (nilai <= 0) {
+						const inputs = tabelProduk.querySelectorAll("input");
+						const idx = Array.from(inputs).indexOf(inp);
+						const next = inputs[idx+1] || this.cari;
+						next.focus();
+					} else {
+						await trx.tambahKeranjang(item.id_produk, nilai);
+					}
+				}
+			});
+		}
+	}
+
+	async pembayaran() {
+		const data = await getData("media_bayar");
+		const parent = pembuatJendela();
+		const inputRekening = pembuatCombo(parent, "- Pilih media bayar -", [...new Set(data.map(p => `${p.nama_pemilik} - ${p.bank}`))]);
+		const img = document.createElement("img");
+		img.className = "image";
+		img.loading = "lazy";
+		img.alt = "Gambar QR";
+		parent.appendChild(img);
+		const labelInfo = makeButton("btn", "", null, null, parent);
+		labelInfo.style.background = "transparent";
+		labelInfo.style.fontSize = "1.3rem";
+		labelInfo.style.color = primary;
+		labelInfo.style.border = "none";
+		inputRekening.focus();
+		inputRekening.onchange = async () => {
+			inputRekening.focus();
+			const info = inputRekening.value.split(" - ");
+			const nama = info[0], bank = info[1];
+			const norek = data.find(
+				p =>
+				p.nama_pemilik.toLowerCase() === nama.toLowerCase() &&
+				p.bank.toLowerCase() === bank.toLowerCase()
+			)?.nomor_rekening;
+			labelInfo.textContent = `${nama} - ${bank} - ${norek}`;
+			img.src = await takePictures(`${bank}${nama}.jpeg`, "folder_pembayaran");			
+		}
+	}
+	
+	async selesaikanTransaksi(data) {
+		if (["lunas", "sudah lunas"].includes(data.status.toLowerCase())) {
+			await modalShow(gagal, "Transaksi sudah dilunasi");
+			return;
+		}
+		keranjang = JSON.parse(data.keranjang);
+		infoCadangan = {
+			is_pending: true,
+			pembeli: data.nama_pembeli,
+			no_trans: data.no,
+			sudah_bayar: data.jumlah_dibayar
+		}
+		trx.setup();
+	}
+	
+	tampilkanSimpanan(parent, data) {
+		parent.innerHTML = "";
+		for (const item of data) {
+			const keranjang = JSON.parse(item.keranjang);
+			const total = keranjang.reduce((sum,b) => sum + (b.harga * b.qty), 0);
+			const prt = makeParent("container", parent);
+			const fr = makeParent("container", prt);
+			fr.style.display = "grid";
+			fr.style.gridTemplateColumns = "repeat(3,1fr)";
+			fr.style.border = "none";
+			for (const [k,v] of [
+				["Sudah dibayar", formatMataUang(item.jumlah_dibayar)],
+				["Nama pembeli", item.nama_pembeli],
+				["Nomor transaksi", item.no],
+				["Total belanja", formatMataUang(total)],
+				["Status", item.status]
+			]) {
+				makeLabel(k, "teks", fr);
+				makeLabel(":", "teks", fr);
+				makeLabel(v, "teks", fr)
+			}
+			for (const item of keranjang)
+				item["qty"] = String(item["qty"]);
+				
+			const tabel = pembuatTabel(
+				prt,
+				["Id produk", "Barcode", "Nama", "Qty", "Harga"],
+				["id", "barcode", "nama", "qty", "harga"],
+				keranjang
+			);
+			const fr2 = makeParent("container-horizontal", prt);
+			pembuatButton(fr2, [
+				["btn", "Selesaikan", () => this.selesaikanTransaksi(item)], ["btn btn-cancel", "Hapus", () => this.hapusTrx(item.no)]
+			]);
+		}
+	}
+	
+	async hapusTrx(no) {
+		if (await modalShow("Konfirmasi", "Hapus transaksi " + no + "?", false)) {
+			const info = {
+				tabel: "cadangan_keranjang",
+				key: "no",
+				data: [no]
+			}
+			const hasil = await postDataKedua("hapus_serbaguna", info)
+			await message(hasil)
+		}
+	}
+	
+	async simpanKeranjang(no, inp) {
+		if (ex) return; ex = true;
+		try {
+			const hasil = pecahObject(inp);
+			const bayar = safeFloat(hasil["jumlah dibayar"]);
+			const data = {
+				no: no,
+				nama: hasil["nama pembeli"],
+				dibayar: bayar,
+				status: "Belum lunas",
+				dt: keranjang
+			}
+			if (await modalShow(confirm, "Data telah siap. Simpan sekarang?")) {
+				const res = await postDataKedua("simpan_keranjang", data);
+				const result = await message(res);
+				if (result) trx.resetTransaksi();
+			}
+		} finally { ex = false; }
+	}
+	
+	async simpananBaru() {
+		if (kosong(keranjang)) {
+			await modalShow(gagal, "Keranjang kosong");
+			return;
+		}
+		const noTrans = trx.getNoTrans();
+		const parent = pembuatJendela();
+		const p = pembuatField(parent, noTrans);
+		const input = pembuatEntry(p, [
+			["nama pembeli", "Masukkan nama pembeli...", "text"],
+			["jumlah dibayar", "Masukkan nilai pembayaran...", "number"]
+		]);
+		if (!(kosong(infoCadangan))) {
+			input["nama pembeli"].value = infoCadangan.pembeli;
+			input["jumlah dibayar"].value = infoCadangan.sudah_bayar;
+		}
+		makeButton("btn", "Simpan", () => this.simpanKeranjang(noTrans, input), null, p);
+	}
+	
+	async transaksiSimpanan() {
+		const data = await getData("cadangan_keranjang");
+		const parent = document.getElementById("tengah");
+		parent.innerHTML = "";
+		const tab = makeParent("container-horizontal", parent);
+		const utama = makeParent("frame", parent);
+		pembuatButton(tab, [
+			["btns", "Semua", () => this.tampilkanSimpanan(utama, data)],
+			["btns", "Lunas", () => this.tampilkanSimpanan(utama, data.filter(p => ["lunas", "sudah lunas"].includes(p.status.toLowerCase())))],
+			["btns", "Utang", () => this.tampilkanSimpanan(utama, data.filter(p => p.status.toLowerCase() === "belum lunas"))],
+			["btn", "Simpanan baru", () => this.simpananBaru()]
+		]);
+		this.tampilkanSimpanan(utama, data);
+	}
+	
+	setup() {
+		const btnToko = makeButton("btns", toko, null, "Pictures/logo.png", this.kiri);
+		const logo = btnToko.querySelector("img");
+		logo.style.width = "50px";
+		logo.style.height = "50px";
+		logo.style.borderRadius = "50%";
+	
+		pembuatButtonGambar(this.kiri, [
+			["btns", "Transaksi", () => trx.setup(), "Pictures/sell.png"],
+			["btns", "Daftar produk", () => this.daftarProduk(), "Pictures/produk2.png"],
+			["btns", "Pembayaran", () => this.pembayaran(), "Pictures/payment.png"],
+			["btns", "Tersimpan", () => this.transaksiSimpanan(), "Pictures/pending.png"],
+			["btns", "Riwayat", () => riwayat.setup(), "Pictures/history_icon.png"],
+			["btns", "Pengembalian", () => ret.setup(), "Pictures/return_icon.png"]
+		]);
+		this.kiri.querySelectorAll("button").forEach((item, i) => {
+			if (i !== 0) {
+				item.style.color = surface;
+				item.style.background = "transparent";
+				item.style.border = "none";
+			}
+		});
+		
+		const btnUser = makeButton("btns", `${user} ▼`, null, "Pictures/employees.png", this.kiri);
+		btnUser.style.marginTop = "auto";
+		btnUser.onclick = () => {
+			const p = makeParent("dropdown-overlay");
+			p.style.display = "flex";
+			p.style.flexDirection = "column";
+			p.style.position = "fixed";
+			const rect = btnUser.getBoundingClientRect();
+			p.style.width = `${rect.width}px`;
+			p.style.left = `${rect.left}px`;
+			document.body.appendChild(p);
+			const badge = makeLabel("x", "badge", p);
+			badge.style.right = "10px";
+			badge.style.top = "10px";
+			badge.onclick = () => { p.style.display = "none"; }
+			makeButton("invisible-btn", "Keluar", () => back(url + "transaksi"), "Pictures/logout.png", p);
+			const pRect = p.getBoundingClientRect();	
+			p.style.top = `${rect.top - pRect.height - 0.5}px`;
+		};
+	}
+}
+
+const trx = new Transaksi();
+const login = new Login();
+const kalk = new Kalkulator();
+const setKir = new SetupKiri();
+const ret = new Retur();
+const riwayat = new Riwayat();
+
+window.onload = async function() {
+	setupFrames();
+	login.setup();
+};
+
+document.addEventListener("click", (e) => {
+	if (e.target.closest(".lc") && !e.target.closest(".lc-content")) {
+		e.preventDefault();
+		hideWindow();
+	}
+});
+
+document.addEventListener("keydown", (e) => {
+	if (e.ctrlKey && e.key.toLowerCase() === "s") {
+		e.preventDefault();
+		showPopup();
+	} else if (e.ctrlKey && e.key.toLowerCase() === "p") {
+		e.preventDefault();
+		setKir.daftarProduk();
+	} else if (e.ctrlKey && e.key.toLowerCase() === "t") {
+		e.preventDefault();
+		trx.setup();
+	} else if (e.ctrlKey && e.key.toLowerCase() === "k") {
+		e.preventDefault();
+		kalk.setup();
+	} else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "p") {
+		e.preventDefault();
+		setKir.pembayaran();
+	} else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "r") {
+		e.preventDefault();
+		ret.setup();
+	} else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "s") {
+		e.preventDefault();
+		setKir.simpananBaru();
+	}
+});
+
+</script>
+</div>
+</body>
+</html>

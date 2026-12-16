@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
-	--primary: #25384D;/*#335E8C; var(--kiri-panel);*/
+	--primary: #25384D;/*#335E8C;var(--kiri-panel);*/
 	--primary-hover: #1F4C7A;
 	--primary-soft: #DDE8F4;
 	--primary-soft-hover: #CBDCEE;
@@ -362,7 +362,6 @@ textarea::placeholder {
 	padding: 6px 12px;
 	background: var(--bar-bg);
 	color: var(--surface);
-	border-radius: 0 0 10px 10px;
 }
 
 .container,
@@ -494,7 +493,6 @@ textarea::placeholder {
 	justify-content: flex-start;
 	gap: 10px;
 	overflow-x: auto;
-	border-radius: 10px 10px 0 0;
 }
 
 .bawah > img:first-child {
@@ -1101,7 +1099,7 @@ textarea::placeholder {
 
 .table-produk {
 	width: 100%;
-	min-width: 520px;
+	/*min-width: 520px;*/
 	margin-top: 8px;
 	background: var(--surface);
 	font-size: .9rem;
