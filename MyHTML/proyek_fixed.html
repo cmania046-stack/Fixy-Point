@@ -7,19 +7,19 @@
   
   <title>Dashboard pos</title>
   <script>
-    let url = "http://localhost:3000/";
-    const temaWeb = localStorage.getItem("tema") ?? "terang";
-    if (temaWeb.toLowerCase() === "gelap") {
-    	document.write(`<link rel="stylesheet" href="${url}style_gelap.css">`);    	
-    } else {
-    	document.write(`<link rel="stylesheet" href="${url}style_terang.css">`);
-    }
-    document.write(`<script src="${url}chart.js"><\/script>`);
-    document.write(`<script src="${url}eruda.js"><\/script>`);
-    document.write(`<script src="${url}string-math.min.js"><\/script>`);
-    document.write(`<link rel="manifest" href="${url}manifest.json">`);
-    document.write(`<link rel="apple-touch-icon" href="${url}logo-192.png">`);
-    document.write(`<link rel="icon" type="image/png" href="${url}logo-192.png">`);
+    let url = location.origin + "/";
+	const temaWeb = localStorage.getItem("tema") ?? "terang";
+	if (temaWeb.toLowerCase() === "gelap") {
+		document.write(`<link rel="stylesheet" href="${url}style_gelap.css">`);    	
+	} else {
+		document.write(`<link rel="stylesheet" href="${url}style_terang.css">`);
+	}
+	document.write(`<script src="${url}chart.js"><\/script>`);
+	document.write(`<script src="${url}eruda.js"><\/script>`);
+	document.write(`<script src="${url}string-math.min.js"><\/script>`);
+	document.write(`<link rel="manifest" href="${url}manifest.json">`);
+	document.write(`<link rel="apple-touch-icon" href="${url}logo-192.png">`);
+	document.write(`<link rel="icon" type="image/png" href="${url}logo-192.png">`);
   </script>
   <script>eruda.init();</script>
 </head>
@@ -2331,19 +2331,14 @@ class Produk {
 	async showPicture(nama, id) {
 		const wadah = pembuatJendela();
 		const field = pembuatField(wadah, nama);
-		let gambar = null;
 		const req = await getDt(`dapatkan_gambar/${nama}`);
-		if (req.original){
-			gambar = req.original;
-		} else {
-			gambar = await takePictures(nama + "_thumb.jpeg", "folder_katalog");
-		}
+		let gambar = req.original ?? await takePictures(nama + "_thumb.jpeg", "folder_katalog");
 		const pict = document.createElement("img");
 		pict.src = gambar;
 		pict.className = "image";
 		pict.loading = "lazy";
 		
-		const prt = makeParent("container-horizontal");
+		const prt = makeParent("container", field); kisi(prt, "repeat(2,1fr)"); polos(prt);
 		const barcode = await takePictures(nama + ".png", "folder_foto");
 		const imgBar = document.createElement("img");
 		imgBar.className = "image";
@@ -2354,20 +2349,14 @@ class Produk {
 			item.style.height = "150px";
 			prt.appendChild(item);
 		}
-		field.appendChild(prt);
-		
-		const cont = makeParent("container");
-		cont.style.display = "grid";
-		cont.style.gridTemplateColumns = "repeat(2, 1fr)";
-		field.appendChild(cont);
-		
-		pembuatButtonGambar(cont, [
-				["btns", "Tambah foto baru", () => this.gantiFotoKatalog(field, id), "Pictures/kelola_gambar.png"],
-				["btns", "Buat barcode", () => generateBarcode(wadah, id, nama), "Pictures/barcode.png"],
-				["btns", "Cetak gambar katalog", () => cetakBarcode(gambar), "Pictures/cetak_gambar.gif"],
-				["btns", "Cetak barcode", () => cetakBarcode(barcode), "Pictures/cetak_barcode.png"]
-		])
+		pembuatButtonGambar(prt, [
+			["btns", "Tambah foto baru", () => this.gantiFotoKatalog(field, id), "Pictures/kelola_gambar.png"],
+			["btns", "Buat barcode", () => generateBarcode(wadah, id, nama), "Pictures/barcode.png"],
+			["btns", "Cetak gambar katalog", () => cetakBarcode(gambar), "Pictures/cetak_gambar.gif"],
+			["btns", "Cetak barcode", () => cetakBarcode(barcode), "Pictures/cetak_barcode.png"]
+		]);
 	}
+	
 	async simpanGambarKatalog(nama, file) {
 		const fileGambar = file.files[0];
 		if (fileGambar) {
@@ -2687,7 +2676,10 @@ class Produk {
 		const forShow = this.filterProduk.slice(this.sudahMuat, this.sudahMuat + this.perMuat);
 		const tabel = makeTable(`
 			<tr>
-				<th><button class="btns" onclick="produk.showAndHide()"><img src="${url}Pictures/fullscreen.png" class="icon" alt=""></button>  Barcode</th>
+				<th style="display: flex; align-items: center; gap: 5px">
+					<img style="background: white;" onclick="produk.showAndHide()" src="${url}Pictures/fullscreen.png" class="icon" alt="">
+					Barcode
+				</th>
 				<th>Nama produk</th>
 				<th>Kategori</th>
 				<th>Harga jual</th>
@@ -2711,7 +2703,7 @@ class Produk {
 				</td>
 				<td>${formatMataUang(Math.round(item.harga_modal))}</td>
 				<td>${item.jumlah} ${item.satuan_jual}</td>
-				<td style="display: flex;">
+				<td style="display: flex; align-items: center;">
 					<button class="invisible-btn" onclick="produk.detailProduk('${item.id_produk}')"><img src="${url}Pictures/cari.png" class="icon"></button>
 					<button class="invisible-btn" onclick="produk.tambahStok('${item.id_produk}')"><img src="${url}Pictures/add.png" class="icon"></button>
 					<button class="invisible-btn" onclick="produk.editProduk('${item.id_produk}')"><img src="${url}Pictures/edit.png" class="icon"></button>
@@ -2741,19 +2733,17 @@ class Produk {
 		this.sudahMuat = 0;
 		
 		this.kanan.innerHTML = "";
-		const atas = makeParent("container-horizontal");
-		this.cariProduk = entryMaker("Cari produk...", "text", "Pictures/cari.png", atas);
-		const ktgr = [...new Set(this.produk.map(p => p.kategori))];
-		this.ktgr = pembuatCombo(atas, "- Pilih kategori -", ktgr);
+		const field = pembuatField(this.kanan, `Daftar produk (${this.produk.length} produk)`);
+		const atas = makeParent("container-horizontal", field); polos(atas);
+		this.cariProduk = entryMaker("Masukkan nama atau barcode...", "text", "Pictures/cari.png", atas);
+		this.ktgr = pembuatCombo(atas, "- Pilih kategori -", [...new Set(this.produk.map(p => p.kategori))]);
 		this.ktgr.onchange = () => this.filterProdukData();
 		this.cariProduk.oninput = () => this.filterProdukData();
-		
-		this.div = makeParent("container");
-		this.btnNext = makeButton("btn", "Berikutnya", () => this.findProduk());
-		for (const item of [atas, this.div, this.btnNext]) this.kanan.appendChild(item);
+		makeLabel("Klik baris tabel produk untuk melihat detail katalog dan barcode", "biasa", field);
+		this.div = makeParent("container", field); polos(this.div);
+		makeButton("btn", "Berikutnya", () => this.findProduk(), null, field);
 		this.findProduk();
 	}
-
 
 	async hapusSeluruhProduk() {
 		if (await modalShow(confirm, "Anda yakin ingin menghapus seluruh data produk")) {
@@ -2834,7 +2824,8 @@ class Produk {
 	}
 
 	setKiri() {
-		const div = pembuatField(this.kiri, "STATISTIK PRODUK");
+		const div = pembuatField(this.kiri, `Statistik produk (${this.produk.length} produk)`);
+		makeLabel("• Informasi singkat produk yang tersimpan", "biasa", div);
 		const jual = this.produk.reduce((sum, b) => sum + b.harga_jual * b.jumlah, 0);
 		const modal = this.produk.reduce((sum, b) => sum + b.harga_modal * b.jumlah, 0);
 		const untung = jual - modal;
@@ -2942,31 +2933,36 @@ class Produk {
 	
 	async kelolaGambarProduk() {
 		this.kanan.innerHTML = "";
+		const field = pembuatField(this.kanan, "Gambar katalog produk");
+		makeLabel("Klik gambar untuk opsi lebih lanjut", "biasa", field);
 		const files = await getDt("get_files/folder_katalog");
-		makeButton("btns", "Hapus semua", () => this.hapusSemuaGambar(files), "Pictures/hapus.png", this.kanan);
-		const fr = makeParent("frame");
-		this.kanan.appendChild(fr);
+		if (kosong(files)) {
+			const label = makeLabel("Folder katalog kosong", "biasa", field);
+			label.style.color = "red";
+			return;
+		}
+		const fr = makeParent("kisi", field);
+		polos(fr);
 		
 		for (const path of files) {
 			const pathBagi = path.split(/[\\/]+/);
 			const nama = pathBagi.at(-1);
 			if (!nama.endsWith("real.jpeg")) {
 				const gambar = await takePictures(nama, "folder_katalog");
-				const field = makeParent("container");
+				const parent = makeParent("container", fr);
 				const pict = document.createElement("img");
 				pict.src = gambar;
 				pict.className = "image";
 				pict.loading = "lazy";
-				field.appendChild(pict);
-				field.appendChild(makeLabel(nama, "teks"));
+				parent.appendChild(pict);
+				makeButton("invisible-btn", nama, () => {}, "Pictures/kelola_gambar.png", parent);
 				pict.onclick = (e) => {
 					const p = makeFlyParent(e);
 					pembuatButtonGambar(p, [
+						["invisible-btn", "Ganti gambar", null, "Pictures/kelola_gambar.png"],
 						["invisible-btn", "Hapus", () => this.hapusGambarProduk(path, nama), "Pictures/hapus.png"]
 					]);
-					document.body.appendChild(p);
 				}
-				fr.appendChild(field);
 			}
 		}
 	}
@@ -2978,37 +2974,44 @@ class Produk {
 			this.kelolaGambarProduk();
 		}
 	}
-	tingkat(data, judul, path) {
+	
+	tingkat(val) {
+		const data = val.toLowerCase() === "tingkat a" ? this.tingkat_a : this.tingkat_b;
+		const legend = this.field.querySelector("legend");
+		legend.textContent = `Produk ${val} (${data.length} produk)`;
 		this.bawah.innerHTML = "";
-		const jdl = makeLabel(judul, "teks");
+		const path = val.toLowerCase().replace(/ /g, "_");
+		if (kosong(data)) {
+			const lbl = makeLabel(`Data ${val} kosong`, "biasa", this.bawah);
+			lbl.style.color = "red";
+			return;
+		}
 		const tabel = makeTable(`
-				<tr>
-					<th>Id produk</th>
-					<th>Barcode</th>
-					<th>Nama produk</th>
-					<th>Minimum pembelian</th>
-					<th>Harga modal</th>
-					<th>Harga jual</th>
-					<th>Aksi</th>
-				</tr>
-			`)
+			<tr>
+				<th>Id produk</th>
+				<th>Barcode</th>
+				<th>Nama produk</th>
+				<th>Minimum pembelian</th>
+				<th>Harga modal</th>
+				<th>Harga jual</th>
+				<th>Aksi</th>
+			</tr>
+		`);
+		this.bawah.appendChild(tabel);
 		for (const item of data) {
 			const tr = document.createElement("tr");
 			tr.innerHTML = `
-					<td>${item.id_produk}</td>
-					<td>${item.barcode}</td>
-					<td>${item.nama}</td>
-					<td>${item.min_beli} unit</td>
-					<td>${formatMataUang(item.harga_modal)}</td>
-					<td>${formatMataUang(item.harga_jual)}</td>
-					<td style="display: flex;">
-						<img class="icon" onclick="produk.hapusTingkat('${item.id_produk}', '${path}')" src="Pictures/hapus.png">
-					</td>
-				`
+				<td>${item.id_produk}</td>
+				<td>${item.barcode}</td>
+				<td>${item.nama}</td>
+				<td>${item.min_beli} unit</td>
+				<td>${formatMataUang(item.harga_modal)}</td>
+				<td>${formatMataUang(item.harga_jual)}</td>
+				<td style="display: flex;">
+					<img class="icon" onclick="produk.hapusTingkat('${item.id_produk}', '${path}')" src="Pictures/hapus.png">
+				</td>
+			`;
 			tabel.appendChild(tr);
-		}
-		for (const item of [jdl, tabel]) {
-			this.bawah.appendChild(item);
 		}
 	}
 
@@ -3023,47 +3026,47 @@ class Produk {
 
 	daftarProdukTingkat() {
 		this.kanan.innerHTML = "";
-		const atas = makeParent("container-horizontal");
-		this.bawah = makeParent("container");
-		const a = makeButton("btn", "Tingkat A", () => this.tingkat(this.tingkat_a, "Data tingkat A", "tingkat_a"));
-		const b = makeButton("btn", "Tingkat B", () => this.tingkat(this.tingkat_b, "Data tingkat B", "tingkat_b"));
-		const tambah = makeButton("btn", "Tambah", () => this.tambahProdukTingkat());
+		this.field = pembuatField(this.kanan, "");
+		const atas = makeParent("container-horizontal", this.field); polos(atas);
+		this.bawah = makeParent("container", this.field); polos(this.bawah);
 
-		for (const btn of [a, b, tambah]) {
-			atas.appendChild(btn);
-		}
-		for (const item of [atas, this.bawah]) {
-			this.kanan.appendChild(item);
-		}
+		const dropMenu = pembuatCombo(atas, "- Pilih tingkat -", ["Tingkat A", "Tingkat B"]);
+		makeButton("btn", "Tambah", () => this.tambahProdukTingkat(), null, atas);
+		dropMenu.onchange = () => this.tingkat(dropMenu.value);
+		this.tingkat("Tingkat A");
 	}
 
 	tambahProdukTingkat() {
-		this.bawah.innerHTML = "";
-		this.path = pembuatCombo(this.bawah, "Pilih tingkat", ["Tingkat A", "Tingkat B"]);
-		const kategori = pembuatCombo(this.bawah, "Pilih kategori", [...new Set(this.produk.map(p => p.kategori))]);
+		const p = pembuatJendela();
+		const field = pembuatField(p, "Data umum");
+		makeLabel("Cari produk berdasarkan kategori dan pilih salah satu.", "biasa", field);
+		this.path = pembuatCombo(field, "Pilih tingkat", ["Tingkat A", "Tingkat B"]);
+		const kategori = pembuatCombo(field, "Pilih kategori", [...new Set(this.produk.map(p => p.kategori))]);
+		
 		kategori.onchange = () => this.filterProdukPerKategori(kategori.value);
-		this.tengah = makeParent("container");
-		this.tengah.style.display = "grid";
-		this.tengah.style.gridTemplateColumns = "repeat(3,1fr)";
-		this.bawah.appendChild(this.tengah);
-		this.labelInfoTingkat = makeLabel("", "biasa");
-		this.bawah.appendChild(this.labelInfoTingkat);
-		this.entTingkat = pembuatEntry(this.bawah, [
-				["min", "Minimum pembelian", "number"],
-				["harga", "Harga jual", "number"]
-		])
-		this.entTingkat.min.oninput = () => this.kalkulasiTingkat(this.entTingkat.min.value.trim());
-		this.bawah.appendChild(makeButton("btn", "Simpan", () => this.simpanTingkat()));
+		this.tengah = makeParent("container", field); kisi(this.tengah, "repeat(3,1fr"); polos(this.tengah);
+		this.labelInfoTingkat = makeLabel("", "biasa", field);
+		
+		makeLabel("Minimum pembelian", "teks", field);
+		const min = entryMaker("Minimum pembelian...", "number", "Pictures/muat-transaksi.png", field);
+		makeLabel("Harga jual", "teks", field);
+		const harga = entryMaker("Harga jual...", "number", "Pictures/banknotes.png", field); moneyMode(harga);
+		this.entTingkat = {
+			"minimum pembelian": min,
+			"harga jual": harga
+		}
+		this.entTingkat["minimum pembelian"].oninput = () => this.kalkulasiTingkat(this.entTingkat["minimum pembelian"].value.trim());
+		makeButton("btn", "Simpan", () => this.simpanTingkat(), null, field);
 	}
-
+	
 	async simpanTingkat() {
 		const path = this.path.value;
 		if (path.toLowerCase() === "pilih tingkat") {
 			await modalShow(gagal, "Silahkan pilih tingkat terlebih dahulu");
 			return;
 		}
-		const hargaJual = this.entTingkat.harga.value.trim();
-		const minimum = this.entTingkat.min.value.trim();
+		const hargaJual = safeFloat(this.entTingkat["harga jual"].value.trim().replaceAll("Rp","").replaceAll(".",""));
+		const minimum = safeInt(this.entTingkat["minimum pembelian"].value.trim());
 		if (![hargaJual, minimum].every(Boolean)) {
 			await modalShow(gagal, "Silahkan masukkan harga jual dan minimum pembelian terlebih dahulu");
 			return;
@@ -3074,31 +3077,25 @@ class Produk {
 			await modalShow(gagal, "Produk tidak ditemukan");
 			return;
 		}
-		
 		const diskon = await getData("produk_diskon");
 		const findDiskon = diskon.find(
 			p =>
 			p.barcode === produk.barcode &&
 			p.nama.toLowerCase() === produk.nama.toLowerCase()
 		);
-		if (findDiskon) {
-			if (!(await modalShow(confirm, `Produk ${produk.nama} telah terdaftar dalam produk diskon. Apa Anda yakin masih ingin mendaftarkannya ke produk ${path}?`))) return;
-		}
+		if (findDiskon) if (!(await modalShow(confirm, `Produk ${produk.nama} telah terdaftar dalam produk diskon. Apa Anda yakin masih ingin mendaftarkannya ke produk ${path}?`))) return;
 		const pathQuery = path.replace(/ /g, "_").toLowerCase();
-		const hj = safeFloat(hargaJual);
-		const min = safeInt(minimum);
-		
-		const data = {
+		const dataKirim = {
 			id_produk: produk.id_produk,
 			barcode: produk.barcode,
 			nama: produk.nama,
-			harga_modal: produk.harga_modal * min,
-			harga_jual: hj,
-			min_beli: min,
+			harga_modal: produk.harga_modal * minimum,
+			harga_jual: hargaJual,
+			min_beli: minimum,
 			path: pathQuery
 		}
 		if (await modalShow(confirm, "Data telah siap. Simpan sekarang?")) {
-			const upload = await postDataKedua("tambah_tingkat_produk", data);
+			const upload = await postDataKedua("tambah_tingkat_produk", dataKirim);
 			await message(upload);
 		}
 	}
@@ -3190,28 +3187,19 @@ class Produk {
 	}
 	
 	tambahProdukDiskon(){
-		this.kanan.innerHTML = "";
-		const parent = makeParent("container");
-		this.kanan.appendChild(parent);
+		const parent = pembuatJendela();
+		const field = pembuatField(parent, "Data umum");
+		const opsiKtgr = pembuatCombo(field, "Semua produk", [...new Set(this.produk.map(a => a.kategori))]);
+		this.frameProduk = makeParent("frame", field);
 		
-		const opsiKtgr = pembuatCombo(parent, "Semua produk", [...new Set(this.produk.map(a => a.kategori))]);
-		this.frameProduk = makeParent("container");
-		this.frameProduk.style.display = "grid";
-		this.frameProduk.style.gridTemplateColumns = "repeat(3,1fr)";
-		parent.appendChild(this.frameProduk);
-		
-		this.labelInfoDiskon = makeLabel("", "biasa");
-		parent.appendChild(this.labelInfoDiskon);
-		
-		this.dataDiskon = pembuatEntry(parent, [
+		this.labelInfoDiskon = makeLabel("", "biasa", field);
+		this.dataDiskon = pembuatEntry(field, [
 			["minimum", "Minimum pembelian", "number"],
 			["persen", "Persentase diskon", "number"]
 		])
 		this.dataDiskon.persen.oninput = () => this.kalkulasiDiskon(this.dataDiskon.persen.value.trim());
-
-		pembuatButton(parent, [
-			["btn", "Simpan", () => this.simpanDiskon()]
-		])
+		
+		makeButton("btn", "Simpan", () => this.simpanDiskon(), null, field);
 		opsiKtgr.onchange = () => this.produkUntukDiskon(opsiKtgr.value.toLowerCase());		
 	}
 
@@ -3243,42 +3231,57 @@ class Produk {
 	async daftarProdukDiskon() {
 		this.kanan.innerHTML = "";
 		this.diskon = await getData("produk_diskon");
-		const atas = makeParent("container");
-		atas.style.flexDirection = "row";
-		this.cariDiskon = makeEntry("Nama produk atau id", "text");
-		const tambah = makeButton("btn", "Tambah", () => this.tambahProdukDiskon());
-		for (const item of [this.cariDiskon, tambah]) {
-			atas.appendChild(item);
+		if (kosong(this.diskon)) {
+			const lbl = makeLabel("Data produk diskon belum tersedia", "biasa", this.kanan);
+			lbl.style.color = "red";
+			return;
 		}
+		const field = pembuatField(this.kanan, `Produk diskon (${this.diskon.length} produk)`);
+		const atas = makeParent("container-horizontal", field); polos(atas);
+		this.cariDiskon = entryMaker("Masukkan nama produk atau id...", "text", "Pictures/cari.png", atas);
+		const tambah = makeButton("btn", "Tambah", () => this.tambahProdukDiskon(), null, atas);
+		
 		const tabel = makeTable(`
-				<tr>
-					<th><button class="btns" onclick="produk.showAndHide()">
-						<img src="${url}Pictures/fullscreen.png" class="icon" alt=""></button>  Id produk</th>
-					<th>Nama</th>
-					<th>Persentase diskon</th>
-					<th>Minimum pembelian</th>
-					<th>Harga jual</th>
-					<th>Aksi</th>
-				</tr>
-			`)
-		for (const item of this.diskon) {
-			const tr = document.createElement("tr");
-			tr.innerHTML = `
-				<td>${item.id_produk || item.id}</td>
-				<td>${item.nama}</td>
-				<td>${item.persen} %</td>
-				<td>${item.min} unit</td>
-				<td>${formatMataUang(item.harga_jual)}</td>
-				<td style="display: flex;">
-					<button class="invisible-btn" onclick="produk.hapusProdukDiskon(${item.id})">
-					<img src="${url}Pictures/hapus.png" class="icon" alt=""></button>
-				</td>
-			`;
-			tabel.appendChild(tr);
+			<tr>
+				<th style="display: flex; align-items: center; gap: 5px">
+					<img style="background: white;" onclick="produk.showAndHide()"src="${url}Pictures/fullscreen.png" class="icon" alt="">
+					Id produk
+				</th>
+				<th>Nama</th>
+				<th>Persentase diskon</th>
+				<th>Minimum pembelian</th>
+				<th>Harga jual</th>
+				<th>Aksi</th>
+			</tr>
+		`);
+		
+		makeLabel("Klik kolom tabel untuk opsi lebih lanjut", "biasa", field);
+		const frame = makeParent("container", field); polos(frame);
+		frame.appendChild(tabel);
+		const tbody = tabel.createTBody();
+		const cari = () => {
+			const teks = this.cariDiskon.value.trim().toLowerCase();
+			const tampil = this.diskon.filter(p =>
+				p.nama.toLowerCase().includes(teks) ||
+				String(p.id_produk || p.id).toLowerCase().includes(teks));
+			tbody.innerHTML = "";
+			for (const item of tampil) {
+				const tr = document.createElement("tr");
+				tr.innerHTML = `
+					<td>${item.id_produk || item.id}</td>
+					<td>${item.nama}</td>
+					<td>${item.persen} %</td>
+					<td>${item.min} unit</td>
+					<td>${formatMataUang(item.harga_jual)}</td>
+					<td style="display: flex; align-items: center;">
+						<img onclick="produk.hapusProdukDiskon(${item.id})" src="${url}Pictures/hapus.png" class="icon" alt="">
+					</td>
+				`;
+				tbody.appendChild(tr);
+			}
 		}
-		for (const x of [atas, tabel]) {
-			this.kanan.appendChild(x);
-		}
+		this.cariDiskon.oninput = () => cari();
+		cari();
 	}
 
 	async hapusProdukDiskon(id) {
@@ -3360,15 +3363,12 @@ class Produk {
 	tambahStokMassal() {
 		const produk = [];
 		const p = pembuatJendela();
-		makeButton("invisible-btn", "Tambah stok massal", null, "Pictures/add.png", p);
-		const cari = entryMaker("Masukkan barcode atau nama produk...", "text", "Pictures/barcode.png", p);
-		const fr = makeParent("container");
-		fr.style.display = "grid";
-		fr.style.gridTemplateColumns = "repeat(2,1fr)";
-		fr.style.alignItems = "center";
+		const field = pembuatField(p, "Tambah stok massal");
+		makeLabel("Masukkan atau scan barcode setiap produk yang akan direstok", "biasa", field);
+		const cari = entryMaker("Masukkan barcode atau nama produk...", "text", "Pictures/barcode.png", field);
+		const fr = makeParent("container", field); kisi(fr, "repeat(2,1fr)");
 		
-		const btn = makeButton("btn", "Mulai tambah stok", () => this.mulaiTambah(fr, produk, btn));
-		for (const pr of [fr, btn]) p.appendChild(pr);
+		const btn = makeButton("btn", "Mulai tambah stok", () => this.mulaiTambah(fr, produk, btn), null, field);
 		cari.addEventListener("keydown", async (e) => {
 			if (e.key === "Enter") {
 				const br = cari.value;
@@ -3396,14 +3396,16 @@ class Produk {
 		
 	laporanStok() {
 		this.kanan.innerHTML = "";
-		const atas = makeParent("container-horizontal");
-		const tengah = makeParent("container");
-		for (const i of [atas,tengah]) this.kanan.appendChild(i);
+		const totalStok = this.produk.reduce((sum,b) => sum + b.jumlah,0);
+		const p = pembuatField(this.kanan, `Laporan stok (${totalStok} stok)`);
+		makeLabel("Klik baris tabel untuk menambahkan stok produk", "biasa", p);
+		const atas = makeParent("container-horizontal", p); polos(atas);
+		const tengah = makeParent("container", p); polos(tengah);
 		pembuatButton(atas, [
 			["btn", "Tambah stok massal", () => this.tambahStokMassal()],
 			["btn", "Arus stok", () => this.arusStok(tengah)]
 		]);
-		this.kanan.appendChild(makeButton("btn", "Berikutnya", () => this.tampilkanStok(tengah)));
+		makeButton("btn", "Berikutnya", () => this.tampilkanStok(tengah), null, p);
 		this.tampilkanStok(tengah);
 	}
 	
@@ -3461,6 +3463,7 @@ class Produk {
 	}
 	
 	tampilkanStok(p) {
+		if (this.sudahTampil >= this.semuaData.length) return;
 		p.innerHTML = "";
 		const berikutnya = this.semuaData.slice(this.sudahTampil, this.sudahTampil + this.perLoad);
 		const tabel = makeTable(`
@@ -4888,9 +4891,15 @@ class Laporan {
 		this.produkTerjual = [];
 	}
 
-	tampilkan() {
+	tampilkan(periode, operator) {
 		this.tgh.innerHTML = "";
 		const field = pembuatField(this.tgh, "Informasi umum");
+		makeLabel(`Periode: ${periode}`, "biasa", field);
+		makeLabel(`Operator: ${operator}`, "biasa", field);
+		
+		const warningLabel = makeLabel("Pemasukan dan laba kemungkinan termasuk pajak. Harap lakukan peninjauan ulang laporan keuangan dan pajak.", "biasa", field);
+		warningLabel.style.color = "red";
+		
 		const atas = makeParent("container");
 		atas.style.display = "grid";
 		atas.style.gridTemplateColumns = "repeat(3,1fr)";
@@ -4930,11 +4939,6 @@ class Laporan {
 			tabel.appendChild(tr);
 		}
 		field.appendChild(atas);
-		const warningLabel = makeLabel("Pemasukan dan laba kemungkinan termasuk pajak. Harap lakukan peninjauan ulang laporan keuangan dan pajak.", "biasa", field);
-		warningLabel.style.color = "red";
-		warningLabel.style.padding = "10px";
-		warningLabel.style.border = `1px solid ${primary}`;
-		warningLabel.style.borderRadius = "10px";
 		this.tgh.appendChild(tabel);
 	}
 
@@ -4979,7 +4983,7 @@ class Laporan {
 					}
 				}
 			}
-			this.tampilkan();
+			this.tampilkan(prd, opr);
 		}
 	}
 
@@ -7121,15 +7125,6 @@ function setProperties() {
 	]);	
 }
 
-async function cekKoneksi() {
-	try {
-		await fetch(url);
-	} catch {
-		url = "http://localhost:5000/";
-		await cekKoneksi();
-	}
-}
-
 async function siapkanCache() {
 	await getData("produk", true);
 	await getData("pajak", true);
@@ -7177,7 +7172,6 @@ gambarTema.onclick = async () => {
 }
 
 window.onload = async function() {
-	await cekKoneksi();
 	await prepareIdDevice();
 	pemeriksaan();
 };

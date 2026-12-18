@@ -107,6 +107,18 @@ const html = (strs, ...vals) =>
 //map
 
 //helper functions
+function kisi(div, grid) {
+	div.style.display = "grid";
+	div.style.gridTemplateColumns = grid;
+	return div;
+}
+
+function polos(div) {
+	div.style.padding = "0";
+	div.style.border = "none";
+	div.style.background = "transparent";
+	return div;
+}
 
 function esc(teks) {
     return String(teks)

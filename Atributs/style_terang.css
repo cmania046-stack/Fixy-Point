@@ -658,6 +658,12 @@ textarea::placeholder {
 	min-width: 0;
 }
 
+.kisi {
+	display: grid;
+	grid-template-columns: repeat(2,1fr);
+	gap: 15px;
+}
+
 .editor {
 	gap: 14px;
 }
@@ -1099,7 +1105,6 @@ textarea::placeholder {
 
 .table-produk {
 	width: 100%;
-	/*min-width: 520px;*/
 	margin-top: 8px;
 	background: var(--surface);
 	font-size: .9rem;
@@ -1510,6 +1515,10 @@ textarea::placeholder {
 		display: grid;
 		grid-template-columns: repeat(2, 1fr);
 	}
+	
+	.kisi {
+		grid-template-columns: repeat(3,1fr);
+	}
 
 	.frame-khusus-produk {
 		align-content: start;
@@ -1540,7 +1549,11 @@ textarea::placeholder {
 	.prt {
 		grid-template-columns: repeat(3, 1fr);
 	}
-
+	
+	.kisi {
+		grid-template-columns: repeat(4,1fr);
+	}
+	
 	.lc-content {
 		padding: 28px;
 	}
@@ -1562,6 +1575,10 @@ textarea::placeholder {
 
 	.frame {
 		grid-template-columns: repeat(2, 1fr);
+	}
+	
+	.kisi {
+		grid-template-columns: repeat(4,1fr);
 	}
 
 	.prt {

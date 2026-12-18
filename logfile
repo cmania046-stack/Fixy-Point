@@ -816,3 +816,23 @@
 2026-12-15 17:19:35.334 WIT [21789] LOG:  database system is ready to accept connections
 2026-12-15 20:03:36.268 WIT [21796] LOG:  checkpoint starting: time
 2026-12-15 20:03:36.433 WIT [21796] LOG:  checkpoint complete: wrote 1 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.114 s, sync=0.002 s, total=0.166 s; sync files=2, longest=0.002 s, average=0.001 s; distance=0 kB, estimate=5 kB; lsn=0/4968580, redo lsn=0/4968528
+2026-12-17 14:04:23.236 WIT [19032] LOG:  starting PostgreSQL 18.7 on arm-unknown-linux-androideabi, compiled by Android (16134705, +pgo, +bolt, +lto, +mlgo, based on r574158c) clang version 21.0.0 (https://android.googlesource.com/toolchain/llvm-project 9f872551d3c681d06fd303b36f16ed5c274735eb), 32-bit
+2026-12-17 14:04:23.243 WIT [19032] LOG:  listening on IPv4 address "127.0.0.1", port 5432
+2026-12-17 14:04:23.246 WIT [19032] LOG:  listening on Unix socket "/data/data/com.termux/files/usr/tmp/.s.PGSQL.5432"
+2026-12-17 14:04:23.372 WIT [19046] LOG:  database system was shut down at 2026-12-17 14:00:30 WIT
+2026-12-17 14:04:23.391 WIT [19032] LOG:  database system is ready to accept connections
+2026-12-17 14:09:23.486 WIT [19044] LOG:  checkpoint starting: time
+2026-12-17 14:09:23.725 WIT [19044] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 3 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.121 s, sync=0.011 s, total=0.257 s; sync files=2, longest=0.006 s, average=0.006 s; distance=0 kB, estimate=0 kB; lsn=0/49A5250, redo lsn=0/49A51F8
+2026-12-17 14:52:13.294 WIT [19044] LOG:  checkpoint starting: time
+2026-12-17 14:52:13.784 WIT [19044] LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.419 s, sync=0.010 s, total=0.491 s; sync files=5, longest=0.007 s, average=0.002 s; distance=1 kB, estimate=1 kB; lsn=0/49A5668, redo lsn=0/49A5610
+2026-12-17 15:44:24.427 WIT [19044] LOG:  checkpoint starting: time
+2026-12-17 15:44:24.945 WIT [19044] LOG:  checkpoint complete: wrote 4 buffers (0.0%), wrote 1 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.430 s, sync=0.011 s, total=0.519 s; sync files=5, longest=0.004 s, average=0.003 s; distance=1 kB, estimate=1 kB; lsn=0/49A5B10, redo lsn=0/49A5AB8
+2026-12-17 16:46:48.873 WIT [19044] LOG:  checkpoint starting: time
+2026-12-17 16:46:49.018 WIT [19044] LOG:  checkpoint complete: wrote 1 buffers (0.0%), wrote 0 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.114 s, sync=0.002 s, total=0.147 s; sync files=1, longest=0.002 s, average=0.002 s; distance=2 kB, estimate=2 kB; lsn=0/49A6588, redo lsn=0/49A6530
+2026-12-17 17:50:22.091 WIT [19032] LOG:  received fast shutdown request
+2026-12-17 17:50:22.093 WIT [19032] LOG:  aborting any active transactions
+2026-12-17 17:50:22.100 WIT [19032] LOG:  background worker "logical replication launcher" (PID 19049) exited with exit code 1
+2026-12-17 17:50:22.105 WIT [19044] LOG:  shutting down
+2026-12-17 17:50:22.107 WIT [19044] LOG:  checkpoint starting: shutdown immediate
+2026-12-17 17:50:22.145 WIT [19044] LOG:  checkpoint complete: wrote 0 buffers (0.0%), wrote 0 SLRU buffers; 0 WAL file(s) added, 0 removed, 0 recycled; write=0.017 s, sync=0.001 s, total=0.040 s; sync files=0, longest=0.000 s, average=0.000 s; distance=0 kB, estimate=2 kB; lsn=0/49A6638, redo lsn=0/49A6638
+2026-12-17 17:50:22.198 WIT [19032] LOG:  database system is shut down
