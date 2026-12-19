@@ -310,7 +310,7 @@ async function postDataKedua(endpoint, data) {
 	} catch (error) {
 		hidePopupLoading();
 		mainkanBeep(300,0.3);
-		await modalShow(gagal, "Gagal upload data ke server");
+		await modalShow(gagal, "Gagal upload data ke server " + error.toString());
 		return null;
 	};
 }
