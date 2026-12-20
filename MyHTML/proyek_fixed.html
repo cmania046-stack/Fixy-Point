@@ -2838,6 +2838,7 @@ class Produk {
 		const atas = polos(makeParent("container-horizontal", field));
 		const f2 = pembuatField(field, "Produk yang dihapus");
 		makeLabel("Pilih produk-produk yang akan dihapus dibawah ini", "biasa", f2);
+		const cekAll = makeCekbox(f2, "Pilih semua");
 		const bawah = makeParent("kisi", f2);
 		pembuatButtonGambar(atas, [
 			["btns", "Seluruh produk", () => this.filterFirst("all", bawah), "Pictures/seluruh_produk.png"],
@@ -2846,6 +2847,10 @@ class Produk {
 			["btns", "Produk kosong", () => this.filterFirst("kosong", bawah), "Pictures/produk_kosong.png"]
 		]);
 		makeButton("btn", "Lanjut", () => this.lanjutHapus(), null, field);
+		cekAll.onchange = () => {
+			for (const val of Object.values(this.dataForRemoved))
+				val.checked = cekAll.checked;
+		}
 	}
 		
 	setKiri() {
@@ -2892,51 +2897,59 @@ class Produk {
 	
 	async createNewJSON() {
 		if (await modalShow(confirm, "Buat file JSON untuk backup produk sekarang?", false)) {
-			const hasil = await postDataKedua("tambah_produk_json", {data: 1});
-			await message(hasil);
+			if (await message(await postDataKedua("tambah_produk_json", {data: 1}))) this.setup();
 		}
 	}
 	
 	async backupJSON() {
-		this.kanan.innerHTML = "";
-		const atas = makeParent("container");
-		this.kanan.appendChild(atas);
-		this.kanan.appendChild(makeButton("btn btn-cancel", "Buat file baru", () => this.createNewJSON(), "Pictures/add.png"));
-		
 		const data = await getDt("cadangan_json_produk");
-		const forShow = Object.keys(data);
-		if (!forShow.length) { atas.appendChild(makeLabel("Tidak ada cadangan", "jdl")); return; }
-		forShow.forEach((item, i) => {
-			const label = makeButton("invisible-btn", `${i+1}. ${item}`, null, "Pictures/json-file.png");
-			label.onclick = (e) => {
-				const parent = makeParent("dropdown-overlay");
-				parent.style.display = "flex";
-				parent.style.flexDirection = "column";
-				parent.style.left = `${e.pageX}px`;
-				parent.style.top = `${e.pageY - 50}px`;
-				document.body.appendChild(parent);
-				
-				pembuatButton(parent, [
-					["invisible-btn", "Pulihkan", () => this.pulihkanFile(data[item])],
-					["invisible-btn", "Hapus", () => this.hapusFile(data[item])]
-				]);
-			}
-			atas.appendChild(label);
-		});
+		let forShow = Object.keys(data);
+		this.kanan.innerHTML = "";
+		const field = pembuatField(this.kanan, `Daftar file (${forShow.length} file)`);
+		lines("Klik file untuk opsi lebih lanjut", field);
+		const atas = makeParent("container-horizontal", field); polos(atas);
+		const cari = entryMaker("Masukkan nama...", "text", "Pictures/cari.png", atas);
+		makeButton("btn", "File baru", () => this.createNewJSON(), null, atas);
+		
+		const bawah = makeParent("container", field); polos(bawah);
+		if (!forShow.length) {
+			const lbl = makeLabel("Data backup kosong", "biasa", bawah);
+			lbl.style.color = "red";
+			return;
+		}
+		const tampilkan = () => {
+			bawah.innerHTML = "";
+			forShow.forEach(item => {
+				const label = makeButton("invisible-btn", item, null, "Pictures/json-file.png", bawah);
+				label.onclick = (e) => {
+					const parent = makeFlyParent(e);
+					pembuatButtonGambar(parent, [
+						["invisible-btn", "Pulihkan", () => this.pulihkanFile(data[item]), "Pictures/kembali.png"],
+						["invisible-btn", "Hapus", () => this.hapusFile(data[item]), "Pictures/hapus.png"]
+					]);
+				}
+			});
+		}
+		cari.oninput = () => {
+			const teks = cari.value.trim().toLowerCase();
+			forShow = Object.keys(data).filter(p => p.toLowerCase().includes(teks));
+			tampilkan();
+		}
+		tampilkan();
 	}
 	
 	async hapusFile(path) {
 		if (await modalShow(confirm, "Hapus cadangan produk json sekarang?", false)) {
 			const link = `delete_file?path=${encodeURIComponent(path)}`;
 			const hasil = await getDt(link);
-			await message(hasil);
+			if (await message(hasil)) this.setup();
 		}
 	}
 	
 	async pulihkanFile(path) {
 		if (await modalShow(confirm, "Pulihkan data produk?", false)) {
 			const hasil = await postDataKedua("pulihkan_produk", { path: path });
-			await message(hasil);
+			if (await message(hasil)) this.setup();
 		}
 	}
 	
@@ -2960,6 +2973,7 @@ class Produk {
 		this.kanan.innerHTML = "";
 		const field = pembuatField(this.kanan, "Gambar katalog produk");
 		makeLabel("Klik gambar untuk opsi lebih lanjut", "biasa", field);
+		makeLabel("Perubahan pada gambar tidak akan langsung ditampilkan. Untuk menampilkan gambar terbaru, silahkan hapus CACHE browser dan restart aplikasi.", "biasa", field);
 		const parent = makeParent("kisi", field); polos(parent);
 		this.tampil = 20;
 		this.sudahTampil = 0;

@@ -107,6 +107,10 @@ const html = (strs, ...vals) =>
 //map
 
 //helper functions
+function lines(teks, parent) {
+	makeButton("invisible-btn", teks, () => {}, null, parent);
+}
+
 function kisi(div, grid) {
 	div.style.display = "grid";
 	div.style.gridTemplateColumns = grid;
@@ -315,7 +319,7 @@ async function postDataKedua(endpoint, data) {
 	};
 }
 
-async function takePictures(file="", folder="", age=86400) {
+async function takePictures(file="", folder="", age=86400, ret="url") {
 	try {
 		const info = {
 			file: file,
@@ -327,7 +331,7 @@ async function takePictures(file="", folder="", age=86400) {
 		const res = await fetch(url + link);
 		if (!res.ok) throw new Error(`Status ${res.status}`);
 		const blob = await res.blob();
-		return URL.createObjectURL(blob);
+		return ret.toLowerCase() === "url" ? URL.createObjectURL(blob) : blob;
 	} catch (er) {
 		await modalShow(error, er);
 		return null;

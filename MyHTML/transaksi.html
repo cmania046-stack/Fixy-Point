@@ -68,9 +68,10 @@
 		<div class="tengah trx" id="tengah"></div>
 		<div class="bawah trx" id="bawah">
 			<div id="bawah-child" class="container-horizontal"></div>
-			<img class="kalk" id="kalk" style="width: 25px; height: 25px; display: block">
-			<img class="undo" id="undo" style="width: 25px; height: 25px; display: block">
-			<img class="redo" id="redo" style="width: 25px; height: 25px; display: block">
+			<img class="katalog" id="katalog" style="width: 25px; height: 25px; display: block;">
+			<img class="kalk" id="kalk" style="width: 25px; height: 25px; display: block;">
+			<img class="undo" id="undo" style="width: 25px; height: 25px; display: block;">
+			<img class="redo" id="redo" style="width: 25px; height: 25px; display: block;">
 		</div>
 	</div>
 <script src="helper_function.js"></script>
@@ -922,6 +923,7 @@ class Transaksi {
 		this.labelNoTrans = makeLabel(`No: ${this.noTrans}`, "teks", p);
 		
 		for (const [id, pict, command] of [
+			["katalog", "katalog_produk.png", () => katalog.setup()],
 			["kalk", "kalkulator.png", () => kalk.setup()],
 			["undo", "undo.png", () => this.doUndo()],
 			["redo", "redo.png", () => this.doRedo()]
@@ -1137,15 +1139,10 @@ class Transaksi {
 			["nama pembeli", "Nama pembeli...", "text"],
 			["nomor telepon", "Nomor telepon...", "number"]
 		]);
-		const reedemFr = makeParent("container-horizontal", this.kiriInfo);
-		const kodeInput = entryMaker("Masukkan kode voucher...", "text", "Pictures/voucher.png", reedemFr);
+		const reedemFr = makeParent("frame", this.kiriInfo); polos(reedemFr);
+		const kodeInput = entryMaker("Masukkan kode voucher...", "text", "Pictures/games.png", reedemFr);
 		makeButton("btn", "Reedem", () => this.reedemVoucher(kodeInput.value.trim()), null, reedemFr);
-		reedemFr.style.flexWrap = "nowrap";
-		reedemFr.style.border = "none";
-		reedemFr.style.padding = "3px";
 		const ikon = this.kiriInfo.querySelector("img");
-		ikon.style.background = primary;
-		ikon.style.borderRadius = "10px";
 	}
 	
 	generateNoTrans() {
@@ -1506,6 +1503,206 @@ class Riwayat {
 	}
 }
 
+function polos(div) {
+	div.style.border = "none";
+	div.style.background = "transparent";
+	div.style.padding = "0";
+	return div;
+}
+
+async function cacheGambar(nama, max=86400000) {
+	const takePict = async () => {
+		const pict = await takePictures(nama, "folder_katalog", max / 1000, "blob");
+		if (pict) {
+			await db.save(`katalog/gambar/${nama}`, pict);
+			return URL.createObjectURL(pict);
+		}
+		return null;
+	}
+	
+	const gambar = await db.load(`katalog/gambar/${nama}`);
+	if (gambar) {
+		const exp = gambar.exp;
+		if ((Date.now() - exp) >= max) return takePict();
+		return URL.createObjectURL(gambar.blob);
+	}
+	return takePict();
+}
+
+class Katalog {
+	constructor() {
+		this.dataUtama = [];
+		this.dataAktif = [];
+		this.tampil = 20;
+		this.sudahTampil = 0;
+		this.div = {};
+	}
+	
+	nextAndPrev(operasi="+") {
+		const total = this.dataAktif.length;
+		const halamanMaksimal = Math.ceil(total / this.tampil);
+		let halaman = this.sudahTampil / this.tampil;
+		halaman = operasi === "+" ? halaman + 1 : halaman - 1;
+		if (halaman < 1 || halaman > halamanMaksimal) return;
+		const awal = (halaman - 1) * this.tampil;
+		const hasil = this.dataAktif.slice(awal, awal + this.tampil);
+		this.info.textContent = `Menampilkan: ${hasil.length} produk\ndari ${this.produk.length} produk`;
+		this.sudahTampil = awal + hasil.length;
+		this.tampilkan(hasil.map(p => p.id_produk));
+	}
+	
+	cari(teks="") {
+		this.dataAktif = this.dataUtama.filter(p => p.nama.toLowerCase().includes(teks) || p.id_produk.toLowerCase().includes(teks));
+		this.sudahTampil = 0;
+		this.info.textContent = `Menampilkan: ${this.dataAktif.length} produk\ndari ${this.produk.length} produk`;
+		this.nextAndPrev("+");
+	}
+	
+	tampilkan(data=[]) {
+		for (const key of Object.keys(this.div)) {
+			const parent = this.div[key];
+			if (data.includes(key)) {
+				parent.style.display = "flex";
+				parent.style.flexDirection = "column";
+			} else parent.style.display = "none";
+		}
+	}
+	
+	async persiapanTampilan() {
+		this.parent.innerHTML = "";
+		for (const item of this.dataUtama) {
+			const parent = makeParent("container", this.parent);
+			parent.style.display = "none";
+			const gambar = await cacheGambar(item.nama + "_thumb.jpeg");
+			const img = document.createElement("img");
+			img.src = gambar;
+			img.style.border = "none";
+			img.className = "image";
+			img.loading = "lazy";
+			parent.appendChild(img);
+			const nama = makeButton("btn", item.nama, ()=>{}, null, parent);
+			nama.style.color = "black";
+			nama.style.background = "transparent";
+			nama.style.border = "none";
+			makeLabel(`Id produk: ${item.id_produk ?? "-"}`, "biasa", parent);
+			makeLabel(`Stok: ${item.stok ?? 0} unit`, "biasa", parent);
+			makeLabel(`Harga jual: ${formatMataUang(item.harga ?? 0)}`, "biasa", parent);
+			makeLabel(`Terjual: ${item.jumlah ?? 0} unit`, "biasa", parent);
+	
+			const p = makeParent("container-horizontal", parent);
+			p.style.gap = "1px";
+			p.style.padding = "0";
+			p.style.background = "transparent";
+			p.style.overflow = "hidden";
+			p.style.border = "none";
+			const kurang = makeButton("btn", "-", ()=>{}, null, p);
+			const inp = makeEntry("", "number", p);
+			inp.value = 0;
+			const tambah = makeButton("btn", "+", ()=>{}, null, p);
+			p.style.flexWrap = "nowrap";
+			[...p.children].forEach(c => {
+				c.style.width = "auto";
+				c.style.flex = "1 1 0";
+				c.style.minWidth = "0";
+				c.style.background = "transparent";
+				c.style.color = "var(--primary)";
+			});
+			makeButton("btn", "Tambah", ()=>this.tambahKeranjang(item.id_produk, safeInt(inp.value.trim()), inp), null, parent);
+			this.div[item.id_produk] = parent;
+			kurang.onclick = () => this.operasi("-",inp, item.stok);
+			tambah.onclick = () => this.operasi("+",inp, item.stok);
+		}
+	}
+	
+	async tambahKeranjang(id, jumlah, inp) {
+		const produk = this.mapId[id];
+		if (kosong(produk)) {
+			await modalShow(gagal, "Produk tidak ditemukan");
+			return;
+		}
+		if (jumlah > produk.jumlah) {
+			await modalShow(gagal, "Stok produk tidak cukup");
+			return;
+		}
+		const find = keranjang.find(p => p.id.toLowerCase() === id.toLowerCase());
+		if (find) { find["qty"] += jumlah; }
+		else {
+			keranjang.push({
+				id: produk.id_produk,
+				nama: produk.nama,
+				qty: jumlah,
+				barcode: produk.barcode,
+				harga: produk.harga_jual
+			});
+		}
+		trx.tambahkanSecondKeranjang();
+		inp.value = 0;
+	}
+	
+	operasi(opr, inp, jumlah) {
+		const value = safeInt(inp.value.trim());
+		const newValue = opr === "+" ? value + 1 : value - 1;
+		if (newValue < 0 || newValue > jumlah) return;
+		inp.value = newValue;
+	}
+	
+	async setup() {
+		this.dataUtama = [];
+		this.dataAktif = [];
+		this.tampil = 20;
+		this.sudahTampil = 0;
+		this.div = {};
+		this.riwayat = await getData("riwayat_penjualan_campuran");
+		this.produk = await getData("produk");
+		showPopupLoading("Menyiapkan data...");
+		for (const i of this.riwayat) {
+			const dataBelanja = JSON.parse(i.data_belanja);
+			for (const p of dataBelanja) {
+				const find = this.dataUtama.find(a => a.id_produk.toLowerCase() === p.id.toLowerCase());
+				if (find) find.jumlah += p.qty_asli;
+				else this.dataUtama.push({ nama: p.nama, id_produk: p.id, jumlah: p.qty_asli });
+			}
+		}
+		for (const item of this.produk) {
+			const find = this.dataUtama.find(p => p.id_produk.toLowerCase() === item.id_produk.toLowerCase());
+			if (find) continue;
+			this.dataUtama.push({ nama: item.nama, id_produk: item.id_produk, jumlah: 0 });
+		}
+		for (const item of this.produk) {
+			const find = this.dataUtama.find(p => p.id_produk.toLowerCase() === item.id_produk.toLowerCase());
+			if (find) {
+				find.stok = item.jumlah;
+				find.harga = item.harga_jual;
+			}
+		}
+		this.dataUtama.sort((a,b) => b.jumlah - a.jumlah);
+		this.dataAktif = [...this.dataUtama];
+		hidePopupLoading();
+		const tengah = pembuatJendela();
+		const field = pembuatField(tengah, "Daftar katalog produk");
+		this.info = makeLabel(`Menampilkan: ${this.dataUtama.length} produk\ndari ${this.produk.length} produk`, "teks", field);
+		const cari = entryMaker("Masukkan nama atau barcode...", "text", "Pictures/cari.png", field);
+
+		this.parent = makeParent("kisi", field);
+		const bawah = makeParent("container-horizontal", field); polos(bawah);
+		pembuatButton(bawah, [
+			["btn", "Sebelumnya", ()=>this.nextAndPrev("-")],
+			["btn", "Berikutnya", ()=>this.nextAndPrev("+")]
+		]);
+		bawah.style.flexWrap = "nowrap";
+		[...bawah.children].forEach(c => {
+			c.style.width = "auto";
+			c.style.flex = "1 1 0";
+			c.style.minWidth = "0";
+		});
+		await this.persiapanTampilan();
+		this.nextAndPrev("+");
+		cari.oninput = () => this.cari(cari.value.trim().toLowerCase());
+		this.mapId = Object.fromEntries(this.produk.map(p => [p.id_produk, p]));
+		cari.focus();
+	}
+}
+
 class SetupKiri {
 	constructor() {
 		this.produk = null;
@@ -1789,16 +1986,69 @@ class SetupKiri {
 	}
 }
 
+class Database {
+	load(url) {
+	    return new Promise((resolve, reject) => {
+	        const tx = this.db.transaction("images", "readonly");
+	        const store = tx.objectStore("images");
+	        const req = store.get(url);
+	
+	        req.onsuccess = () => resolve(req.result);
+	        req.onerror = () => reject(req.error);
+	    });
+	}
+	
+	save(url, picture) {
+		return new Promise((resolve, reject) => {
+			const tx = this.db.transaction("images", "readwrite");
+			const store = tx.objectStore("images");
+			store.put({
+				url,
+				blob: picture,
+				exp: Date.now()
+			});
+			tx.oncomplete = resolve;
+			tx.onerror = () => reject(tx.error);
+		});
+	}
+
+	setup() {
+	    return new Promise((resolve, reject) => {
+	        this.req = indexedDB.open("POS_CACHE", 1);
+	
+	        this.req.onupgradeneeded = () => {
+	            const db = this.req.result;
+	            db.createObjectStore("images", {
+	                keyPath: "url"
+	            });
+	        };
+	
+	        this.req.onsuccess = () => {
+	            this.db = this.req.result;
+	            resolve();
+	            console.log("Database berhasil dibuka!");
+	        };
+	
+	        this.req.onerror = () => reject(this.req.error);
+	    });
+	}
+}
+
 const trx = new Transaksi();
 const login = new Login();
 const kalk = new Kalkulator();
 const setKir = new SetupKiri();
 const ret = new Retur();
 const riwayat = new Riwayat();
+const katalog = new Katalog();
+const db = new Database();
 
 window.onload = async function() {
+	await db.setup();
 	setupFrames();
-	login.setup();
+	setKir.setup();
+	//login.setup();
+	trx.setup();
 };
 
 document.addEventListener("click", (e) => {

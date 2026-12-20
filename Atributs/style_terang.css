@@ -73,7 +73,7 @@
 }
 
 html {
-	font-size: 95%;
+	font-size: 100%;
 	-webkit-text-size-adjust: 100%;
 	text-size-adjust: 100%;
 	color-scheme: light dark;
@@ -1409,6 +1409,11 @@ textarea::placeholder {
 	color: #000000;
 }
 
+@keyframes fadeIn {
+	from { opacity: 0; }
+	to   { opacity: 1; }
+}
+
 @keyframes roll {
 	from { transform: rotate(0); }
 	to   { transform: rotate(360deg); }
@@ -1496,6 +1501,10 @@ textarea::placeholder {
 	.atas {
 		padding: 6px 20px;
 	}
+	
+	.big-container > .field {
+		flex: 1 1 calc(50% - 10px);
+	}
 
 	.atas-tengah {
 		position: sticky;
@@ -1536,7 +1545,9 @@ textarea::placeholder {
 
 @media (min-width: 900px) {
 	#kiri { position: relative; }
-
+	.big-container > .field {
+		flex: 1 1 calc(50% - 10px);
+	}
 	.profil-container {
 		position: sticky;
 		top: calc(var(--atas-h) + 16px);
@@ -1567,7 +1578,9 @@ textarea::placeholder {
 
 @media (min-width: 1200px) {
 	#kiri { position: relative; }
-
+	.big-container > .field {
+		flex: 1 1 calc(50% - 10px);
+	}
 	.editor,
 	.frame-khusus-produk {
 		grid-template-columns: repeat(3, 1fr);
