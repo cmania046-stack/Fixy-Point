@@ -166,6 +166,15 @@ if (tm.toLowerCase() === "gelap") { gambarTema.src = "Pictures/gelap.png"; }
 else { gambarTema.src = "Pictures/terang.png"; }
 
 function hideLoad() { document.querySelector(".load-container").style.display = "none"; }
+function tabelGulir(parent, tabel) {
+	const el = polos(parent);
+	el.style.display = "block";
+	el.style.width = "100%";
+	el.style.overflowX = "auto";
+	tabel.style.whiteSpace = "nowrap";
+	el.appendChild(tabel);
+	return tabel;
+}
 
 function kenaPajak(harga,status=0,persen=0){
 	if (status === 1) {
@@ -1792,69 +1801,44 @@ class SupplierCustomer {
 	constructor() {
 		this.customer = null;
 		this.supplier = null;
+		this.dataOn = null;
+		this.tipe = null;
 	}
 
-	async simpanEditan(tipe, id, inp) {
-		const result = Object.fromEntries(Object.entries(inp).map(([key, val]) => [key, val.value.trim()]));
-		let data = this.supplier;
-		if (tipe.toLowerCase() === "customer") {
-			data = this.customer;
-		}
-		const item = data.find(p => Number(p.id) === Number(id)) ?? null;
-		if (item) {
-			for (const [key, value] of Object.entries(result)) {
-				item[key] = value;
-			}
-			if (await modalShow(confirm, "Data telah siap. Simpan sekarang?")) {
-				const ed = await postDataKedua("edit_" + tipe.toLowerCase(), item);
-				await message(ed);
-				this.setup();
-			}
+	async simpanEditan(id, inp) {
+		const result = pecahObject(inp);
+		result["id"] = id;
+		if (await modalShow(confirm, "Data telah siap. Simpan sekarang?")) {
+			if (await message(await postDataKedua("edit_" + this.tipe.toLowerCase(), result))) this.setup();
 		}
 	}
-
-	editData(tipe, id) {
-		let data = this.supplier;
-		if (tipe.toLowerCase() === "customer") {
-			data = this.customer;
-		}
-		const item = data.find(p => Number(p.id) === Number(id)) ?? null;
-		if (item) {
-			const wadah = pembuatJendela();
-			wadah.appendChild(makeButton("invisible-btn", "Edit data " + tipe.toLowerCase() + " " + item.nama, null, "Pictures/edit.png"));
-
-			const dt = []
-			for (const [key, value] of Object.entries(item)) {
-				if (!["id", "id_device", "id_user", "password", "poin", "status_login"].includes(key.toLowerCase())) {
+	
+	editData(id) {
+		const data = this.dataOn.find(p => Number(p.id) === Number(id));
+		if (data) {
+			const p = pembuatJendela();
+			const field = pembuatField(p, `Edit ${this.tipe}`);
+			makeLabel(`Masukkan data baru ${this.tipe} ${data.nama}`, "biasa", field);
+			
+			const dt = [];
+			for (const key of Object.keys(data)) {
+				const k = key.toLowerCase();
+				if (!["id", "status_login", "poin", "password", "created_at", "id_user", "id_device"].includes(k)) {
 					let tipe = "text";
-					if (key.toLowerCase() === "email") {
-						tipe = "email";
-					} else if (key.toLowerCase() === "kontak") {
-						tipe = "number";
-					}
-					dt.push(
-						[key, `Masukkan ${key} baru`, tipe]
-					)
+					if (k === "kontak") tipe = "number";
+					else if (k === "email") tipe = "email";
+					dt.push([key, `Masukkan ${key.replaceAll("_"," ")} baru...`, tipe]);
 				}
 			}
-			const ent = pembuatEntry(wadah, dt);
-			for (const [key, value] of Object.entries(item)) {
-				if  (!["id", "id_device", "id_user", "password", "poin", "status_login"].includes(key.toLowerCase())) {
-					if (!value) {
-						ent[key].value = "";
-					} else {
-						ent[key].value = value;
-					}
-				}
-			}
-			pembuatButton(wadah, [
-					["btn", "Simpan", () => this.simpanEditan(tipe, id, ent)]
-			])
+			
+			const info = pembuatEntry(field, dt);
+			for (const [k,v] of Object.entries(info)) v.value = data[k];
+			makeButton("btn", "Simpan", () => this.simpanEditan(id, info), null, field);
 		}
 	}
 
-	async simpanBaru(tipe, entry) {
-		const result = Object.fromEntries(Object.entries(entry).map(([key, val]) => [key, val.value.trim()]));
+	async simpanBaru(entry) {
+		const result = pecahObject(entry);
 		if (!result.nama || !result.alamat || !result.kontak) {
 			await modalShow(gagal, "Nama, alamat, dan nomor telepon wajib diisi");
 			return;
@@ -1862,96 +1846,66 @@ class SupplierCustomer {
 		result["operator"] = user;
 		result["idDev"] = idDevice;
 		if (await modalShow(confirm, "Data telah siap. Simpan sekarang?")) {
-			const upload = await postDataKedua("tambah_" + tipe.toLowerCase(), result);
-			await message(upload);
-			this.setup();
+			if (await message(await postDataKedua("tambah_" + this.tipe.toLowerCase(), result))) this.setup();		
 		}
 	}
-
-	tambah(tipe) {
-		let data = this.supplier;
-		if (tipe.toLowerCase() === "customer") {
-			data = this.customer;
-		}
-		
-		if (data.length) {
-			const forEntry = [];
-			for (const [key, value] of Object.entries(data[0])) {
-				if (!["id", "id_device", "id_user", "password", "status_login"].includes(key.toLowerCase())) {
-					let tipe = "text";
-					if (key.toLowerCase() === "email") {
-						tipe = "email";
-					} else if (key.toLowerCase() === "kontak") {
-						tipe = "number";
-					}
-					forEntry.push(
-						[key.toLowerCase(), `Masukkan ${key.toLowerCase()}...`, tipe]
-					);
-				}
-			}
-			const wadah = pembuatJendela();
-			wadah.appendChild(makeButton("invisible-btn", `Tambahkan ${tipe.toLowerCase()} baru`, null, "Pictures/edit.png"));
-			const ent = pembuatEntry(wadah, forEntry);
-			pembuatButton(wadah, [
-					["btn", "Simpan", () => this.simpanBaru(tipe, ent)]
-			]);
-		}
-	}
-
-	daftar(tipe) {
-		let data = this.customer;
-		if (tipe.toLowerCase() === "supplier") {
-			data = this.supplier;
-		}
-		this.bawah.innerHTML = "";
-		const tmp = document.createElement("div");
-		tmp.style.display = "flex";
-		this.bawah.appendChild(tmp);
-		tmp.appendChild(makeLabel("TABEL " + tipe.toUpperCase(), "teks"));
-		pembuatButtonGambar(tmp, [["invisible-btn", `Tambah ${tipe}`, () => this.tambah(tipe), "Pictures/add.png"]]);
-		if (!data.length) {
-			const lbl = makeLabel(`Data ${tipe} kosong`, "biasa");
-			lbl.style.color = "red";
-			this.bawah.appendChild(lbl);
+	
+	tambah() {
+		if (!this.tipe) return;
+		const p = pembuatJendela();
+		const field = pembuatField(p, `${this.tipe} baru`);
+		if (kosong(this.dataOn)) {
+			const pesan = this.tipe.toLowerCase() === "supplier" ?
+				`Supplier kosong. Harap input supplier pertama kali melalui tambah produk` :
+				`Customer kosong. Harap input customer pertama kali melalui transaksi baru`;
+			const label = makeLabel(pesan, "biasa", field);
+			label.style.color = "red";
 			return;
 		}
-		const head = Object.keys(data[0]).filter(p => p.toLowerCase() !== "created_at");
-
-		const headHtml = `
-				<tr>
-					${head.map(key => `<th>${capitalize(key.replace(/_/g, " "))}</th>`).join(`\n `)}
-					<th>Aksi</th>
-				</tr>
-			`
-		const tabel = makeTable(headHtml);
-		for (const item of data) {
-			const tr = document.createElement("tr");
-			let html = "";
-			for (const [key, value] of Object.entries(item)) {
-				if (key.toLowerCase() !== "created_at") {
-					let val = value;
-					if (["password", "jawaban"].includes(key.toLowerCase())) {
-						val = "********";
-					} else if (value === null) {
-						val = "-";
-					}
-					html += `<td>${val}</td>`;
-				}
-			}
-			html += `
-					<td style="display: flex;">
-						<button class="invisible-btn" onclick="cs.editData('${tipe}', ${item.id})">
-							<img src="${url}Pictures/edit.png" class="icon">
-						</button>
-						<button class="invisible-btn" onclick="cs.hapusData('${tipe}', ${item.id})">
-							<img src="${url}Pictures/hapus.png" class="icon">
-						</button>
-					</td>
-				`
-			tr.innerHTML = html;
-			tabel.appendChild(tr);
+		makeLabel(`Tambahkan ${this.tipe} baru`, "biasa", field);
+		const head = Object.keys(this.dataOn[0]);
+		const headFilter = head.filter(p => !["id_user", "id_device", "status_login", "poin", "password", "id", "created_at"].includes(p.toLowerCase()));
+		const forEntry = [];
+		for (const i of headFilter) {
+			let tipe = "text";
+			const c = i.toLowerCase();
+			if (c === "email") tipe = "email";
+			else if (c === "kontak") tipe = "number";
+			forEntry.push([i, `Masukkan ${i.replaceAll("_"," ")}...`, tipe]);
 		}
-		this.bawah.appendChild(tabel);
+		const info = pembuatEntry(field, forEntry);
+		makeButton("btn", "Simpan", () => this.simpanBaru(info), null, field);
+		addListener(Object.values(info).at(-1), "keydown", ["Enter"], () => this.simpanBaru(info));
+	}
+
+	tampilkan() {
+		this.frame.innerHTML = "";
+		if (kosong(this.dataOn)) {
+			const lbl = makeLabel(`Data ${this.tipe} belum tersedia`, "biasa", this.frame);
+			lbl.style.color = "red";
+			return;
+		}
+		const head = Object.keys(this.dataOn[0]);
+		const headFiltered = head.filter(p => !["id", "password", "jawaban", "created_at"].includes(p.toLowerCase()));
+		let forHead = "<tr>";
+		for (const k of headFiltered) forHead += `<th>${capitalize(k.replaceAll("_"," "))}</th>`;
+		forHead += "</tr>";
+		const tabel = makeTable(forHead);
+		tabelGulir(this.frame, tabel);
+		for (const item of this.dataOn) {
+			let teks = html``;
+			for (const i of headFiltered) teks += `<td>${item[i] ?? "-"}</td>`;
+			const tr = document.createElement("tr");
+			tr.innerHTML = teks;
+			tabel.appendChild(tr);
+			tr.onclick = (e) => {
+				const p = makeFlyParent(e);
+				pembuatButtonGambar(p, [
+					["invisible-btn", "Edit", () => this.editData(item.id), "Pictures/edit.png"],
+					["invisible-btn", "Hapus", () => this.hapusData(this.tipe, item.id), "Pictures/hapus.png"]
+				]);
+			}
+		}
 	}
 
 	async hapusData(tipe, id) {
@@ -1961,27 +1915,36 @@ class SupplierCustomer {
 			this.setup();
 		}
 	}
-
-	prepareFrames() {
-		const atas = makeParent("container-horizontal")
-		this.bawah = makeParent("container");
-		pembuatButtonGambar(atas, [
-				["invisible-btn", "Supplier", () => this.daftar("supplier"), "Pictures/penyedia.png"],
-				["invisible-btn", "Customer", () => this. daftar("customer"), "Pictures/pembeli.png"],
-		])
-		atas.querySelectorAll(".invisible-btn").forEach(btn => { btn.style.justifyContent = "center"; });
-		for (const x of [atas, this.bawah]) {
-			this.wadah.appendChild(x);
-		}
+	
+	open(data) {
+		this.tipe = data;
+		this.dataOn = data.toLowerCase() === "supplier" ? this.supplier : this.customer;
+		this.legend.textContent = `Data ${data}`;
+		this.info.textContent = `Menampilkan ${this.dataOn.length} data.\nKlik baris tabel untuk opsi lebih lanjut!`;
+		this.tampilkan();
 	}
+	
 	async setup() {
+		this.dataOn = null;
+		this.tipe = null;
 		resetJudul("Supplier & Customer");
-		this.wadah = document.getElementById("tgh");
-		this.wadah.innerHTML = "";
 		this.customer = await getData("customer");
 		this.supplier = await getData("supplier");
-		this.prepareFrames();
-		this.daftar("supplier");
+		const tengah = document.getElementById("tgh");
+		tengah.innerHTML = "";
+		const field = pembuatField(tengah, "Mitra usaha");
+		const atas = polos(makeParent("container-horizontal", field));
+		pembuatButtonGambar(atas, [
+			["invisible-btn", "Supplier", () => this.open("supplier"), "Pictures/penyedia.png"],
+			["invisible-btn", "Customer", () => this.open("customer"), "Pictures/pembeli.png"],
+			["btn", "Tambah", () => this.tambah(), null]
+		]);
+		atas.querySelectorAll(".invisible-btn").forEach(btn => { btn.style.justifyContent = "center"; });
+		const bawah = pembuatField(field, "");
+		this.legend = bawah.querySelector("legend");
+		this.info = makeLabel("", "biasa", bawah);
+		this.frame = makeParent("container", bawah); polos(this.frame);
+		this.open("supplier");
 	}
 }
 
@@ -2709,8 +2672,7 @@ class Produk {
 				<th>Aksi</th>
 			</tr>
 		`);
-		this.div.appendChild(tabel);
-		
+		tabelGulir(this.div, tabel);
 		for (const item of forShow) {
 			const tr = document.createElement("tr");
 			tr.innerHTML = `

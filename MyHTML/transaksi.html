@@ -1569,6 +1569,7 @@ class Katalog {
 	}
 	
 	async persiapanTampilan() {
+		showPopupLoading("Menampilkan katalog...");
 		this.parent.innerHTML = "";
 		for (const item of this.dataUtama) {
 			const parent = makeParent("container", this.parent);
@@ -1612,6 +1613,7 @@ class Katalog {
 			kurang.onclick = () => this.operasi("-",inp, item.stok);
 			tambah.onclick = () => this.operasi("+",inp, item.stok);
 		}
+		hidePopupLoading();
 	}
 	
 	async tambahKeranjang(id, jumlah, inp) {
