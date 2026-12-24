@@ -1093,13 +1093,13 @@ textarea::placeholder {
 	right: -6px;
 	min-width: 20px;
 	padding: 4px 6px;
-	background: var(--danger);
+	background: var(--primary);
 	color: #FFFFFF;
-	font-size: .75rem;
-	font-weight: 700;
+	font-size: .85rem;
+	font-weight: 650;
 	line-height: 1;
 	text-align: center;
-	border: 2px solid var(--surface);
+	border: 1.5px solid var(--surface);
 	border-radius: var(--radius-lg);
 }
 

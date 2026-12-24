@@ -1618,115 +1618,87 @@ async function reedem(kode, krj) {
 class Pengeluaran {
 	constructor() {
 		this.pengeluaran = null;
+		this.dataAktif = [];
+		this.tampil = 50;
+		this.sudahTampil = 0;
 	}
+	
 	async simpanPengeluaranBaru(ent) {
-		const result = Object.fromEntries(Object.entries(ent).map(([key, value]) => [key, value.value.trim()]));
+		const result = pecahObject(ent);
 		let hasil = {};
 		for (const [key, value] of Object.entries(result)) {
 			let val = String(value);
-			if (key.toLowerCase() === "jumlah") {
-				val = safeInt(value);
-			} else if (["harga", "total"].includes(key.toLowerCase())) {
-				val = safeFloat(value);
-			}
+			if (key.toLowerCase() === "jumlah") val = safeInt(value);
+			else if (["harga", "total"].includes(key.toLowerCase())) val = safeFloat(value.replaceAll("Rp","").replaceAll(".",""));
 			hasil[key.replace(/ /g, "_").toLowerCase()] = val;
 		}
 		hasil["sumber"] = idDevice;
 		hasil["operator"] = user;
 		if (await modalShow(confirm, "Data siap. Simpan sekarang?")) {
-			const upload = await postDataKedua("tambah_pengeluaran", hasil);
-			const res = await message(upload);
-			if (res) {
-				this.setup();
-			}
+			if (await message(await postDataKedua("tambah_pengeluaran", hasil))) this.setup();
 		}
 	}
+	
 	tambahPengeluaran() {
 		const wadah = pembuatJendela();
-		wadah.appendChild(makeButton("invisible-btn", "Tambah pengeluaran", null, "Pictures/edit.png"));
-		const ent = pembuatEntry(wadah, [
-				["nama", "Masukkan nama", "text"],
-				["kategori", "Masukkan kategori", "text"],
-				["jumlah", "Masukkan jumlah", "number"],
-				["satuan jumlah", "Masukkan satuan jumlah", "text"],
-				["harga", "Masukkan harga peritem", "number"],
-				["total", "Masukkan total harga", "number"],
-				["keterangan", "Masukkan keterangan", "text"]
+		const field = pembuatField(wadah, "Tambah pengeluaran");
+		makeLabel("Masukkan data pengeluaran baru", "biasa", field);
+		
+		const ent = pembuatEntry(field, [
+			["nama", "Masukkan nama", "text"],
+			["kategori", "Masukkan kategori", "text"],
+			["jumlah", "Masukkan jumlah", "number"],
+			["satuan jumlah", "Masukkan satuan jumlah", "text"],
+			["harga", "Masukkan harga peritem", "text"],
+			["total", "Masukkan total harga", "text"],
+			["keterangan", "Masukkan keterangan", "text"]
 		])
-		wadah.appendChild(makeButton("btn", "Simpan", () => this.simpanPengeluaranBaru(ent)));
+		for (const i of ["harga", "total"]) moneyMode(ent[i]);
+		ent.nama.focus()
+		addListener(ent.keterangan, "keydown", ["Enter"], () => this.simpanPengeluaranBaru(ent));
+		makeButton("btn", "Simpan", () => this.simpanPengeluaranBaru(ent), null, field);
 	}
-	prepareFrames() {
-		const atas = makeParent("container-horizontal");
-		this.cari = entryMaker("Cari pengeluaran...", "text", "Pictures/cari.png", this.wadah);
-		const bawah = makeParent("container");
-		this.tabel = makeTable(`
-				<tr>
-					<th>Waktu</th>
-					<th>Nama</th>
-					<th>Kategori</th>
-					<th>Jumlah</th>
-					<th>Harga</th>
-					<th>Total harga</th>
-					<th>Operator</th>
-					<th>Sumber</th>
-					<th>Keterangan</th>
-				</tr>
-			`)
-		this.kategori = pembuatCombo(atas, "Pilih kategori", [...new Set(this.pengeluaran.map(p => p.kategori))]);
-		pembuatButtonGambar(atas, [
-				["btns", "Tambah", () => this.tambahPengeluaran(), "Pictures/add.png"]
-		])
-		bawah.appendChild(this.tabel);
-		for (const item of [atas, bawah]) {
-			this.wadah.appendChild(item);
-		}
+
+	prevAndNext(opr="+") {
+		const total = this.pengeluaran.length;
+		const maxPage = Math.ceil(total / this.tampil);
+		let page = this.sudahTampil / this.tampil;
+		page = opr === "+" ? page + 1 : page - 1;
+		if (page < 1 || page > maxPage) return;
+		const start = (page - 1) * this.tampil;
+		const hasil = this.pengeluaran.slice(start, start + this.tampil);
+		this.sudahTampil = start + hasil.length;
+		this.dataAktif = hasil;
+		this.tampilkan();
 	}
-	setTabel(teks="") {
-		const rows = this.tabel.querySelectorAll("tr");
-		rows.forEach((tr, i) => {
-				if (i > 0) tr.remove();
-		});
-		for (const info of this.pengeluaran) {
-			if (
-				info.nama.toLowerCase().includes(teks.toLowerCase()) ||
-				info.kategori.toLowerCase().includes(teks.toLowerCase())
-			) {
-				const tr = document.createElement("tr");
-				tr.innerHTML = `
-						<td>${info.waktu}</td>
-						<td>${info.nama}</td>
-						<td>${info.kategori}</td>
-						<td>${info.jumlah} ${info.satuan_jumlah}</td>
-						<td>${formatMataUang(info.harga)}</td>
-						<td>${formatMataUang(info.total)}</td>
-						<td>${info.operator}</td>
-						<td>${info.sumber}</td>
-						<td>${info.keterangan}</td>
-					`;
-				tr.onclick = (e) => this.menuLanjutan(info, e);
-				this.tabel.appendChild(tr);
+	
+	tampilkan() {
+		this.tabel.tBodies[0].innerHTML = "";
+		for (const i of this.dataAktif) {
+			const tr = document.createElement("tr");
+			tr.innerHTML = html`
+				<td>${i.waktu}</td>
+				<td>${i.nama}</td>
+				<td>${i.kategori}</td>
+				<td>${i.jumlah} ${i.satuan_jumlah}</td>
+				<td>${formatMataUang(i.harga)}</td>
+				<td>${formatMataUang(i.total)}</td>
+				<td>${i.operator}</td>
+				<td>${i.sumber}</td>
+				<td>${i.keterangan}</td>
+			`;
+			this.tabel.appendChild(tr);
+			tr.onclick = (e) => {
+				const p = makeFlyParent(e);
+				pembuatButtonGambar(p, [
+					["invisible-btn", "Edit pengeluaran", () => this.editPengeluaran(i), "Pictures/edit.png"],
+					["invisible-btn", "Hapus pengeluaran", () => this.hapusPengeluaran(i), "Pictures/hapus.png"]
+				]);
 			}
 		}
 	}
-	
-	menuLanjutan(item, e) {
-		document.querySelectorAll(".dropdown-overlay").forEach(el => el.remove());
-		const parent = makeParent("dropdown-overlay");
-		parent.style.display = "flex";
-		parent.style.flexDirection = "column";
-		parent.style.left = `${e.pageX}px`;
-		parent.style.top = `${e.pageY}px`;
-		
-		const infoButton = [
-			["invisible-btn", "Edit pengeluaran", () => this.editPengeluaran(item), "Pictures/edit.png"],
-			["invisible-btn", "Hapus pengeluaran", () => this.hapusPengeluaran(item), "Pictures/hapus.png"]
-		]
-		pembuatButtonGambar(parent, infoButton);
-		document.body.appendChild(parent);
-	}
-	
+
 	async hapusPengeluaran(item){
-		await resetOver();
 		let dataHapus = {
 			total: item.total,
 			sumber: idDevice,
@@ -1736,64 +1708,95 @@ class Pengeluaran {
 			dataHapus[key] = value;
 		}
 		if (await modalShow("Konfirmasi", "Hapus sekarang?")){
-			const hapus=await postDataKedua("hapus_pengeluaran",dataHapus);
-			await message(hapus);
-			this.setup();
+			if (await message(await postDataKedua("hapus_pengeluaran",dataHapus))) this.setup();
 		}
 	}
 	
-	async editPengeluaran(item){
-		await resetOver();
-		const parent = document.querySelector(".lc-content");
-		makeWindow();
-		parent.innerHTML = "";
-		parent.appendChild(makeButton("invisible-btn", "Edit pengeluaran", null, "Pictures/edit.png"));
-		
-		const keys = ["nama","kategori","jumlah","satuan_jumlah","harga","total","keterangan"];
-		let data = {};
-		
-		for (const key of keys){
-			let tipe = "text";
-			if (["jumlah","harga","total"].includes(key.toLowerCase()))tipe="number";
-			const lbl=makeLabel(capitalize(key.replace(/_/g," ")), "jdl");
-			const inp=makeEntry(`Masukkan ${key.replace(/_/g," ")} baru`, tipe);
-			inp.value=item[key];
-			data[key]=inp;
-			for (const item of [lbl,inp]){parent.appendChild(item)}
+	async editPengeluaran(item) {
+		const parent = pembuatJendela();
+		const field = pembuatField(parent, "Edit pengeluaran " + item.nama);
+		const header = Object.keys(item);
+		let forInp = [];
+		for (const i of header) {
+			const y = i.toLowerCase();
+			if (!["id", "waktu", "sumber", "operator", "created_at"].includes(y)) {
+				let tipe = y === "jumlah" ? "number" : "text";
+				forInp.push([i, `Masukkan ${i.replaceAll("_"," ")}...`, tipe]);
+			}
 		}
-		const btn = makeButton("btn", "Simpan", ()=>this.simpanEdit(item, data));
-		parent.appendChild(btn);
+		const info = pembuatEntry(field, forInp);
+		for (const [k,v] of Object.entries(info)) {
+			const y = k.toLowerCase();
+			let val = ["harga", "total"].includes(y) ? formatMataUang(item[k]) : String(item[k]);
+			v.value = val;
+		}
+		for (const i of ["harga", "total"]) moneyMode(info[i]);
+		makeButton("btn", "Simpan", () => this.simpanEdit(item, info), null, field);
+		info.nama.focus();
+		addListener(info.keterangan, "keydown", ["Enter"], () => this.simpanEdit(item, info));
 	}
 	
 	async simpanEdit(item, data){
-		const result = Object.fromEntries(Object.entries(data).map(([key,value]) => [key,value.value.trim()]));
-		for(const key of ["jumlah","harga","total"]){
-			if (key.toLowerCase() === "jumlah"){
-				result[key] = safeInt(result[key]);
-			} else {
-				result[key] = safeFloat(result[key]);
-			}
-		}
+		const result = pecahObject(data);
+		result["jumlah"] = safeInt(result["jumlah"]);
+		result["harga"] = safeFloat(result["harga"].replaceAll("Rp","").replaceAll(".",""));
+		result["total"] = safeFloat(result["total"].replaceAll("Rp","").replaceAll(".",""));
 		result.operator = user;
 		result.sumber = idDevice;
 		result.total_awal = item.total;
 		result.id = item.id;
+		
 		if (await modalShow("Konfirmasi", "Data telah siap. Simpan sekarang?")){
-			const hasil = await postDataKedua("edit_pengeluaran", result);
-			await message(hasil);
-			this.setup();
+			if (await message(await postDataKedua("edit_pengeluaran", result))) this.setup();
 		}
 	}
 	
+	cariData(teks="", kategori="") {
+		let data = kategori === "- pilih kategori -" ?
+			this.pengeluaran :
+			this.pengeluaran.filter(p =>
+				p.kategori.toLowerCase() === kategori);
+		this.dataAktif = data.filter(p => p.nama.toLowerCase().includes(teks));
+		this.tampilkan(); 
+	}
+	
 	async setup() {
+		this.sudahTampil = 0;
 		resetJudul("Pengeluaran");
 		this.pengeluaran = await getData("Pengeluaran");
-		this.wadah = document.getElementById("tgh");
-		this.wadah.innerHTML = "";
-		this.prepareFrames();
-		this.setTabel();
-		this.cari.oninput = () => this.setTabel(this.cari.value.trim()); //gak berfungsi
-		this.kategori.onchange = () => this.setTabel(this.kategori.value.trim()); //berfungsi
+		const wadah = document.getElementById("tgh");
+		wadah.innerHTML = "";
+		const field = pembuatField(wadah, `Data pengeluaran (${this.pengeluaran.length})`);
+		makeLabel("Klik baris tabel untuk opsi lebih lanjut", "biasa", field);
+		const atas = makeParent("container-horizontal", field); polos(atas);
+		const cari = entryMaker("Cari pengeluaran", "text", "Pictures/cari.png", atas);
+		const kategori = pembuatCombo(atas, "- Pilih kategori -", [...new Set(this.pengeluaran.map(p => p.kategori))]);
+		makeButton("btn", "Tambah", () => this.tambahPengeluaran(), null, atas);
+		
+		const bawah = makeParent("container", field); polos(bawah);
+		this.tabel = makeTable(`
+			<tr>
+				<th>Waktu</th>
+				<th>Nama</th>
+				<th>Kategori</th>
+				<th>Jumlah</th>
+				<th>Harga</th>
+				<th>Total harga</th>
+				<th>Operator</th>
+				<th>Sumber</th>
+				<th>Keterangan</th>
+			</tr>
+		`);
+		tabelGulir(bawah, this.tabel);
+		
+		const bwh = makeParent("container-horizontal", field); polos(bwh);
+		pembuatButton(bwh, [
+			["btn", "Sebelumnya", () => this.prevAndNext("-")],
+			["btn", "Berikutnya", () => this.prevAndNext("+")]
+		]);
+		this.prevAndNext("+");
+		cari.oninput = () => this.cariData(cari.value.trim().toLowerCase(), kategori.value.toLowerCase());
+		kategori.onchange = () => this.cariData(cari.value.trim().toLowerCase(), kategori.value.toLowerCase());
 	}
 }
 
@@ -1949,107 +1952,64 @@ class SupplierCustomer {
 }
 
 class Pajak {
-	constructor() {
-		this.pajak = null;
-		this.riwayatPajak = null;
-	}
-
-	hitung() {
-		this.totalPajak = this.riwayatPajak.reduce((sum, b) => sum + b.pajak, 0);
-		this.persen = 0;
-		this.aktif = 0;
-		if (this.pajak) {
-			const pjk = this.pajak[0];
-			this.persen = pjk.persen;
-			this.aktif = pjk.aktif;
-		}
-		this.rp = [];
-		for (const item of this.riwayatPajak) {
-			const ada = this.rp.find(p => p.nama.toLowerCase() === item.nama.toLowerCase()) ?? null;
-			if (ada) {
-				ada["pajak"] += item.pajak;
-			} else {
-				this.rp.push({
-						waktu: item.waktu,
-						nama: item.nama,
-						pajak: item.pajak
-				})
-			}
-		}
-	}
-
-	prepareFrames() {
-		resetJudul("Pajak");
-		const atas = makeParent("frame", this.wadah);
-		this.bawah = makeParent("container", this.wadah);
-
-		const att = pembuatField(atas, "informasi pajak");
-		const af = makeParent("container", att);
-		af.style.display = "grid";
-		af.style.gridTemplateColumns = "repeat(3,1fr)";
-
-		const info = [
-			["Total pajak terkumpul", formatMataUang(Math.round(this.totalPajak))],
-			["Persentase pajak", formatUnit(this.persen, "%")]
-		]
-
-		const bf = pembuatField(atas, "pengaturan persentase pajak");
-		this.aktifPjk = makeCekbox(bf, "Aktifkan pajak")
-		this.aktifPjk.checked = this.aktif;
-		this.aktifPjk.onchange = () => this.setAktifkanPajak();
-
-		this.newPersen = entryMaker("Persentase pajak baru", "number", "Pictures/persent.png", bf);
-		const simpan = makeButton("btn", "Simpan", () => this.simpanPajak());
-		bf.appendChild(simpan);
-		
-		for (const [teks, value] of info) {
-			makeLabel(teks, "teks", af);
-			makeLabel(":", "teks", af);
-			makeLabel(value, "teks", af);
-		}
-	}
-
-	async simpanPajak() {
-		const persen = safeInt(this.newPersen.value.trim());
-		if (await modalShow(confirm, "Tetapkan persentase pajak menjadi " + persen + "%?")) {
-			const upload = await postDataKedua("pajak_persen", {persen: persen});
-			await message(upload);
-			this.setup();
-		}
-	}
-	async setAktifkanPajak() {
-		const aktif = this.aktifPjk.checked;
-		await postDataKedua("pajak_selalu_aktif", {aktif: aktif})
-	}
-
-	showRiwayat() {
+	async setup() {
+		const t = document.getElementById("tgh");
+		t.innerHTML = "";
+		const field = pembuatField(t, "Informasi pajak");
+		const pajak = await getData("pajak");
+		const persen = pajak[0]?.persen ?? 0;
+		const aktif = pajak[0]?.aktif ?? 0;
+		const riwayat = await getData("riwayat_pajak");
+		const total = riwayat.reduce((sum,b) => sum + b.pajak, 0);
+		const fr = makeParent("container", field);
+		const prs = makeLabel(`Persentase pajak: ${persen}% »`, "teks", fr);
+		const status = makeCekbox(fr, "Aktifkan pajak");
+		status.checked = aktif === 1 ? true : false;
+		makeLabel(`Total pajak terkumpul: ${formatMataUang(Math.round(total))}`, "teks", fr);
 		const tabel = makeTable(`
-				<tr>
-					<th>Waktu</th>
-					<th>Nama</th>
-					<th>Subtotal pajak</th>
-				</tr>
-			`)
-		for (const item of this.rp) {
+			<tr>
+				<th>Waktu</th>
+				<th>Nama</th>
+				<th>Pajak</th>
+			</tr>
+		`);
+		
+		let data = [];
+		for (const item of riwayat) {
+			const find = data.find(p => p.nama.toLowerCase() === item.nama.toLowerCase());
+			if (find) find["pajak"] += item.pajak;
+			else data.push({
+				waktu: item.waktu,
+				nama: item.nama,
+				pajak: item.pajak
+			});
+		}
+		
+		fr.appendChild(tabel);
+		for (const item of data) {
 			const tr = document.createElement("tr");
-			tr.innerHTML = `
-					<td>${item.waktu}</td>
-					<td>${item.nama}</td>
-					<td>${formatMataUang(Math.round(item.pajak))}</td>
-				`
+			tr.innerHTML = html`
+				<td>${item.waktu}</td>
+				<td>${item.nama}</td>
+				<td>${formatMataUang(Math.round(item.pajak))}</td>
+			`;
 			tabel.appendChild(tr);
 		}
-		this.bawah.appendChild(tabel);
+		prs.onclick = () => this.editPersen();
+		status.onchange = () => this.setAktifkanPajak(status.checked);
 	}
 	
-	async setup() {
-		this.pajak = await getData("pajak");
-		this.riwayatPajak = await getData("riwayat_pajak");
-		this.wadah = document.getElementById("tgh");
-		this.wadah.innerHTML = "";
-		this.hitung();
-		this.prepareFrames();
-		this.showRiwayat();
+	async editPersen() {
+		const persen = await modalShow("Persentase baru", "Masukkan persentase baru", true, "number");
+		if (!persen) return;
+		if (await modalShow(confirm, "Tetapkan persentase pajak menjadi " + persen + "%?")) {
+			const upload = await postDataKedua("pajak_persen", {persen: safeInt(persen)});
+			if (await message(upload)) this.setup();
+		}
+	}
+	
+	async setAktifkanPajak(aktif) {
+		await postDataKedua("pajak_selalu_aktif", {aktif: aktif})
 	}
 }
 
@@ -4424,16 +4384,7 @@ class Riwayat {
 			await message(hapus);
 			this.riwayatRetur();
 		}
-	}
-	
-	async getDataFilter(periode, operator) {
-		const aspek = {
-			periode: periode,
-			operator: operator
-		}
-		const data = await getDt("get_riwayat_filter/" + encodeURIComponent(JSON.stringify(aspek)));
-		this.dataFilter = data;
-	}
+	}	
 	
 	detailRiwayatAktivitas(data) {
 		const wadah = pembuatJendela();
@@ -4559,88 +4510,213 @@ class Riwayat {
 		}
 		this.sudahMuat += forTampil.length;
 	}
+	
+	async setup() {
+		resetJudul("Riwayat");
+		this.dataKeuangan = await getData("keuangan_lengkap");
+		this.pengguna = await getData("users");
+		this.tengah = document.querySelector(".tengah");
+		this.tengah.innerHTML = "";
+	}
+}
 
-	lihatDetailRiwayat(data) {
-		if (data) {
-			const wadah = pembuatJendela();
+class RiwayatAktivitas {
+	constructor() {
+		this.user = [];
+		this.riwayat = [];
+		this.dataAktif = [];
+		this.tampil = 30;
+		this.sudahTampil = 0;
+	}
 
-			for (const f of data) {
-				const wdh = pembuatField(wadah, f.nama);
-				wdh.style.display = "grid";
-				wdh.style.gridTemplateColumns = "repeat(3,1fr)";
+	showInfo() {
+		this.info.textContent = `Menampilkan ${this.dataAktif.length} dari ${this.riwayat.length} dari transaksi terbaru.`;
+	}
+	
+	async hapusRiwayatAktivitas(id, aksi, waktu) {
+		if (await modalShow(confirm, `Hapus riwayat ${aksi} tanggal ${waktu} sekarang?`)) {
+			if (await message(await postDataKedua("hapus_riwayat_aktivitas", {id: id}))) this.setup();
+		}
+	}
+	
+	detailRiwayatAktivitas(data) {
+		const wadah = pembuatJendela();
+		const field = pembuatField(wadah, "Detail riwayat");
+		const main = makeParent("container", field); kisi(main, "repeat(3,1fr)");
 
-				for (const [key, value] of Object.entries(f)) {
-					if (key.toLowerCase() !== "nama") {
-						let val = String(value);
-						if (["harga_asli", "harga_jual", "harga_modal", "laba", "potongan_diskon", "potongan_tingkat", "subtotal_jual", "subtotal_modal", "harga", "total"].includes(key.toLowerCase())) {
-							val = formatMataUang(Math.round(value));
-						} else if (["qty", "qty_asli"].includes(key.toLowerCase())) {
-							val = formatUnit(value, "unit");
-						}
-						const lkey = makeLabel(key.replace(/_/g, " "), "biasa");
-						const titik = makeLabel(":", "biasa");
-						const lval = makeLabel(val, "biasa");
-						for (const p of [lkey, titik, lval]) {
-							wdh.appendChild(p);
-						}
-						wadah.appendChild(wdh);
-					}
-				}
+		for (const [key, value] of Object.entries(JSON.parse(data))) {
+			const a = makeLabel(capitalize(key.replace(/_/g, " ")), "biasa", main);
+			const b = makeLabel(":", "biasa", main);
+			let val = String(value);
+			if (["harga", "total", "harga_beli", "harga_modal", "harga_jual"].includes(key.toLowerCase())) {
+				val = formatMataUang(value);
+			} else if (["password", "answer"].includes(key.toLowerCase())) {
+				val = "*********";
 			}
+			const c = makeLabel(val, "biasa", main);
 		}
 	}
-	async hapusRiwayat(no) { //last
-		if (await modalShow(confirm, "Anda yakin ingin menghapus riwayat nomor " + no + "?")) {
-			const upload = await postDataKedua("hapus_transaksi_tertentu", {no: no});
-			await message(upload);
-			this.setup();
-		}
-	}
-	async lihatDataRiwayat() {
-		const teks = this.cariRiwayat.value.trim();
-		const periode = this.periode.value;
-		const operator = this.operator.value;
-		await this.getDataFilter(periode, operator);
-		this.bwh.innerHTML = "";
-		this.dataFilter.forEach((items, i) => {
-			if (items.no_trans.toLowerCase().includes(teks.toLowerCase()) ||
-				items.waktu.toLowerCase().includes(teks)) {
-				const parent = pembuatField(this.bwh, items.waktu);
-				parent.style.display = "grid";
-				parent.style.gridTemplateColumns = "repeat(3,1fr)";
-				for (const [key, value] of Object.entries(items)) {
-					if (!["id", "data_belanja", "waktu"].includes(key.toLowerCase())) {
-						let statusPajak = "Tidak termasuk pajak";
-						if (key.toLowerCase() === "status_pajak") {
-							if (value === 1) {
-								statusPajak = "Termasuk pajak";
-							}
-						}
-						let val = String(value);
-						if (["bayar", "kembali", "kena_pajak", "total", "total_laba", "harga"].includes(key.toLowerCase())) {
-							val = formatMataUang(Math.round(value));
-						} else if (key.toLowerCase() === "status_pajak") {
-							val = statusPajak;
-						}
-						const labelKey = makeLabel(capitalize(key.replace(/_/g, " ")), "biasa");
-						const titik = makeLabel(":", "biasa");
-						const labelValue = makeLabel(val, "biasa");
-						for (const item of [labelKey, titik, labelValue]) {
-							parent.appendChild(item);
-						}
-					}
-				}
-				const frm = makeParent("container-horizontal");
-				frm.style.gridColumn = "1/-1";
-				parent.appendChild(frm);
-				
-				pembuatButtonGambar(frm, [
-						["btns", "Detail", () => this.lihatDetailRiwayat(JSON.parse(items.data_belanja)), "Pictures/cari.png"],
-						["btns", "Cetak struk", () => this.cetakStruk(items), "Pictures/cetak_barcode.png"],
-						["btns", "Hapus", () => this.hapusRiwayat(items.no_trans), "Pictures/hapus.png"]
+
+	tampilkan() {
+		this.tabel.tBodies[0].innerHTML = "";
+		for (const i of this.dataAktif) {
+			let trT = html``;
+			for (const k of this.headFilter) trT += `<td>${i[k]}</td>`;
+			const tr = document.createElement("tr");
+			tr.innerHTML = trT;
+			this.tabel.appendChild(tr);
+			tr.onclick = (e) => {
+				const p = makeFlyParent(e);
+				pembuatButtonGambar(p, [
+					["invisible-btn", "Detail", () => this.detailRiwayatAktivitas(i.data), "Pictures/cari.png"],
+					["invisible-btn", "Hapus", () => this.hapusRiwayatAktivitas(i.id, i.aksi, i.waktu), "Pictures/hapus.png"]
 				]);
 			}
+		}
+	}
+
+	prevAndNext(opr = "+") {
+		const total = this.riwayat.length;
+		const maxPage = Math.ceil(total / this.tampil);
+		let page = Math.ceil(this.sudahTampil / this.tampil);
+		page = opr === "+" ? page + 1 : page - 1;
+		if (page < 1 || page > maxPage) return;
+	
+		const start = (page - 1) * this.tampil;
+		this.dataAktif = this.riwayat.slice(start, start + this.tampil);
+		this.sudahTampil = start + this.dataAktif.length;
+		this.showInfo();
+		this.tampilkan();
+	}
+	
+	async lihatPrdOpr() {
+		const prd = this.periode.value;
+		const opr = this.operator.value;
+		this.dataAktif = await getDt("filter_aktivitas_periode/" + JSON.stringify({
+			periode: prd, operator: opr
+		}));
+		this.sudahTampil = 0;
+		this.showInfo();
+		this.tampilkan();		
+	}
+	
+	filterTanggal() {
+		const tgl = new Date(this.tanggal.value);
+		const date = `${tgl.getDate()}/${tgl.getMonth() + 1}/${tgl.getFullYear()}`;
+		this.dataAktif = this.riwayat.filter(p => p.waktu.split(" ")[0] === date);
+		this.sudahTampil = 0;
+		this.showInfo();
+		this.tampilkan();
+	}
+	
+	async setup() {
+		this.sudahTampil = 0;
+		this.riwayat = await getData("riwayat_utama");
+		this.user = await getData("users");
+		const t = document.getElementById("tgh");
+		t.innerHTML = "";
+		const fa = pembuatField(t, "Menu");
+		const far = makeParent("container-horizontal", fa); polos(far);
+
+		this.periode = pembuatCombo(far, "Semua periode", ["Hari ini", "Minggu ini", "Bulan ini"]);
+		this.operator = pembuatCombo(far, "Semua operator", [...new Set(this.user.map(p => p.nama))]);
+		this.tanggal = makeEntry("", "date", far);
+
+		const fb = pembuatField(t, "Data riwayat aktivitas");
+		this.info = makeLabel("", "biasa", fb);
+		const fbr = makeParent("container", fb); polos(fbr);
+		const head = Object.keys(this.riwayat[0]);
+		this.headFilter = head.filter(p => !["id", "created_at", "data"].includes(p.toLowerCase()));
+		let header = "<tr>";
+		for (const p of this.headFilter) header += `<th>${capitalize(p.replace(/_/g," "))}</th>`;
+		header += "</tr>";
+		this.tabel = makeTable(header);
+		tabelGulir(fbr, this.tabel);
+
+		const fcr = makeParent("container-horizontal", t); polos(fcr);
+		pembuatButton(fcr, [
+			["btn", "Sebelumnya", () => this.prevAndNext("-")],
+			["btn", "Berikutnya", () => this.prevAndNext("+")]
+		]);
+		[...fcr.children].forEach(c => {
+			c.style.width = "auto";
+			c.style.flex = "1 1 0";
+			c.style.minWidth = "0";
 		});
+		this.prevAndNext("+");
+		for (const i of [this.periode, this.operator]) i.onchange = () => this.lihatPrdOpr();
+		this.tanggal.onchange = () => this.filterTanggal();
+	}
+}
+
+class RiwayatPenjualan {
+	constructor() {
+		this.pengguna = [];
+		this.riwayat = [];
+		this.dataAktif = [];
+		this.tampil = 50;
+		this.sudahTampil = 0;
+	}
+	
+	async hapusSeluruhRiwayatPenjualan() {
+		if (await modalShow(confirm, "Hapus seluruh riwayat penjualan?")) {
+			if (await message(await postDataKedua("clear_all_rows", {tabel: "riwayat_penjualan_campuran"}))) this.setup();
+		}
+	}
+	
+	async hapusRiwayat(no) {
+		if (await modalShow(confirm, "Anda yakin ingin menghapus riwayat nomor " + no + "?")) {
+			if (await message(await postDataKedua("hapus_transaksi_tertentu", {no: no}))) this.setup();
+		}
+	}
+	
+	tampilkan() {
+		this.tabel.tBodies[0].innerHTML = "";
+		for (const i of this.dataAktif) {
+			let trT = html``;
+			for (const k of this.header) {
+				if (["total", "total_laba", "bayar", "kembali", "kena_pajak"].includes(k.toLowerCase())) trT += `<td>${formatMataUang(i[k])}</td>`;
+				else if (k.toLowerCase() === "status_pajak") trT += `<td>${i[k] === 0 ? "Tidak termasuk pajak" : "Termasuk pajak"}</td>`;
+				else trT += `<td>${i[k]}</td>`;
+			}
+			const tr = document.createElement("tr");
+			tr.innerHTML = trT;
+			this.tabel.appendChild(tr);
+			tr.onclick = (e) => {
+				const p = makeFlyParent(e);
+				pembuatButtonGambar(p, [
+					["invisible-btn", "Detail", () => this.lihatDetailRiwayat(JSON.parse(i.data_belanja), i.no_trans), "Pictures/cari.png"],
+					["invisible-btn", "Cetak struk", () => this.cetakStruk(i), "Pictures/cetak_barcode.png"],
+					["invisible-btn", "Hapus", () => this.hapusRiwayat(i.no_trans), "Pictures/hapus.png"]
+				]);
+			}
+		}
+	}
+	
+	lihatDetailRiwayat(data, no) {
+		const p = pembuatJendela();
+		const field = pembuatField(p, `Detail transaksi No: ${no}`);
+		const head = Object.keys(data[0]);
+		let header = `<tr>`;
+		for (const i of head) header += `<th>${capitalize(i.replace(/_/g," "))}</th>`;
+		header += `</tr>`;
+		const tabel = makeTable(header);
+		const fr = makeParent("container", field); polos(fr);
+		tabelGulir(fr, tabel);
+		for (const i of data) {
+			let t = html``;
+			for (const v of head) {
+				const w = v.toLowerCase();
+				let z = `${i[v]}`;
+				if (["harga_modal", "harga_jual", "subtotal_modal", "subtotal_jual",
+					"laba", "harga_asli", "potongan_diskon", "potongan_tingkat"].includes(w)) z = `${formatMataUang(i[v])}`;
+				else if (w === "persen_pajak") z = `${i[v]}%`;
+				t += `<td>${z}</td>`;
+			}
+			const tr = document.createElement("tr");
+			tr.innerHTML = t;
+			tabel.appendChild(tr);
+		}
 	}
 	
 	cetakStruk(items) {
@@ -4657,45 +4733,56 @@ class Riwayat {
 		cetakStruk(data);
 	}
 	
-	async hapusSeluruhRiwayatPenjualan() {
-		if (await modalShow(confirm, "Hapus seluruh riwayat penjualan?")) {
-			const hps = await postDataKedua("clear_all_rows", {tabel: "riwayat_penjualan_campuran"});
-			const rs = await message(hps);
-			if (rs) {
-				this.setup();
-			}
-		}
+	prevAndNext(opr = "+") {
+		const total = this.riwayat.length;
+		const maxPage = Math.ceil(total / this.tampil);
+		let page = Math.ceil(this.sudahTampil / this.tampil);
+		page = opr === "+" ? page + 1 : page - 1;
+		if (page < 1 || page > maxPage) return;
+	
+		const start = (page - 1) * this.tampil;
+		this.dataAktif = this.riwayat.slice(start, start + this.tampil);
+		this.sudahTampil = start + this.dataAktif.length;
+		this.showInfo();
+		this.tampilkan();
 	}
-	riwayatPenjualan() {
-		this.tengah.innerHTML = "";
-		resetJudul("Riwayat penjualan");
-		this.atas = makeParent("container-horizontal", this.tengah);
-		this.bwh = makeParent("frame-khusus-produk", this.tengah);
-		
-		this.cariRiwayat = entryMaker("Masukkan nomor transaksi atau tanggal transaksi", "text", "Pictures/cari.png", this.atas);
-		this.periode = pembuatCombo(this.atas, "Hari ini", ["Minggu ini", "Bulan ini", "Semua periode"]);
-		this.operator = pembuatCombo(this.atas, "Semua operator", [...new Set(this.pengguna.map(p => p.nama))]);
-		this.cariRiwayat.oninput = () => this.lihatDataRiwayat();
-
-		pembuatButtonGambar(this.atas, [
-			["btn btn-cancel", "Opsi hapus", () => this.hapusSeluruhRiwayatPenjualan(), "Pictures/hapus.png"],
-			["btn btn-cancel", "Ekspor", null, "Pictures/download.png"]
-		]);
-		
-		const button = this.atas.querySelectorAll(".btn");
-		button[1].onclick = (e) => {
-			const parent = makeFlyParent(e);
-			pembuatButtonGambar(parent, [
-				["invisible-btn", "PDF", () => this.eksporFile("pdf"), "Pictures/pdf.png"],
-				["invisible-btn", "CSV", () => this.eksporFile("csv"), "Pictures/csv.png"]
-			]);
-		};
-		
-		this.periode.onchange = () => this.lihatDataRiwayat();
-		this.operator.onchange = () => this.lihatDataRiwayat();
-		this.lihatDataRiwayat();
+	
+	showInfo() {
+		this.info.textContent = `Menampilkan ${this.dataAktif.length} dari ${this.riwayat.length} dari transaksi terbaru.\nKlik baris tabel untuk opsi lebih lanjut!`;
 	}
-
+	
+	filterTanggal() {
+		this.sudahTampil = 0;
+		const tgl = new Date(this.tgl.value);
+		const date = `${tgl.getDate()}/${tgl.getMonth() + 1}/${tgl.getFullYear()}`;
+		this.dataAktif = this.riwayat.filter(p =>
+			p.waktu.split(" ")[0] === date);
+		this.showInfo();
+		this.tampilkan();
+	}
+	
+	lihatDataRiwayat() {
+		const teks = this.cariRiwayat.value.trim().toLowerCase();
+		this.sudahTampil = 0;
+		this.dataAktif = this.riwayat.filter(
+			p =>
+			p.no_trans.toLowerCase().includes(teks)
+		);
+		this.showInfo();
+		this.tampilkan();
+	}
+	
+	async getDataFilter() {
+		const prd = this.periode.value;
+		const opr = this.operator.value;
+		this.dataAktif = await getDt("get_riwayat_filter/" + encodeURIComponent(JSON.stringify({
+			periode: prd,
+			operator: opr
+		})));
+		this.showInfo();
+		this.tampilkan();
+	}
+	
 	async eksporFile(tipe) {
 		const prd = this.periode.value.toLowerCase();
 		const opr = this.operator.value.toLowerCase();
@@ -4713,11 +4800,57 @@ class Riwayat {
 	}
 	
 	async setup() {
-		resetJudul("Riwayat");
-		this.dataKeuangan = await getData("keuangan_lengkap");
+		this.sudahTampil = 0;
 		this.pengguna = await getData("users");
-		this.tengah = document.querySelector(".tengah");
-		this.tengah.innerHTML = "";
+		this.riwayat = await getData("riwayat_penjualan_campuran");
+		resetJudul("Riwayat penjualan");
+		const t = document.getElementById("tgh");
+		t.innerHTML = "";
+		const fa = pembuatField(t, "Menu");
+		const fr = makeParent("container-horizontal", fa); polos(fr);
+		
+		this.cariRiwayat = entryMaker("Masukkan nomor transaksi atau tanggal transaksi", "text", "Pictures/cari.png", fr);
+		this.periode = pembuatCombo(fr, "Semua periode", ["Hari ini", "Minggu ini", "Bulan ini"]);
+		this.operator = pembuatCombo(fr, "Semua operator", [...new Set(this.pengguna.map(p => p.nama))]);
+		this.tgl = makeEntry("", "date", fr);
+		this.cariRiwayat.oninput = () => this.lihatDataRiwayat();
+		pembuatButtonGambar(fr, [
+			["btn btn-cancel", "", () => this.hapusSeluruhRiwayatPenjualan(), "Pictures/hapus.png"],
+			["btn btn-cancel", "", null, "Pictures/download.png"]
+		]);
+		
+		const fb = pembuatField(t, "Data riwayat penjualan");
+		this.info = makeLabel(``, "biasa", fb);
+		const fbr = makeParent("container", fb); polos(fbr);
+		const head = Object.keys(this.riwayat[0]);
+		this.header = head.filter(p => !["id", "data_belanja", "created_at"].includes(p));
+		let tabelHeader = "<tr>";
+		for (const item of this.header) tabelHeader += `<th>${capitalize(item.replaceAll("_"," "))}</th>`;
+		tabelHeader += "</tr>";
+		this.tabel = makeTable(tabelHeader);
+		tabelGulir(fbr, this.tabel);
+		
+		const fc = makeParent("container-horizontal", t); polos(fc);
+		pembuatButton(fc, [
+			["btn", "Sebelumnya", () => this.prevAndNext("-")],
+			["btn", "Berikutnya", () => this.prevAndNext("+")]
+		]);
+		[...fc.children].forEach(c => {
+			c.style.width = "auto";
+			c.style.flex = "1 1 0";
+			c.style.minWidth = "0";
+		});
+		this.prevAndNext("+");
+		for (const p of [this.periode, this.operator]) p.onchange = () => this.getDataFilter();
+		const button = fr.querySelectorAll(".btn");
+		button[1].onclick = (e) => {
+			const parent = makeFlyParent(e);
+			pembuatButtonGambar(parent, [
+				["invisible-btn", "PDF", () => this.eksporFile("pdf"), "Pictures/pdf.png"],
+				["invisible-btn", "CSV", () => this.eksporFile("csv"), "Pictures/csv.png"]
+			]);
+		};
+		this.tgl.onchange = () => this.filterTanggal();
 	}
 }
 
@@ -7061,6 +7194,8 @@ const akses = new HakAkses();
 const digital = new ProdukDigital();
 const kalkulator = new Kalkulator();
 const voucher = new Voucher();
+const riju = new RiwayatPenjualan();
+const riwak = new RiwayatAktivitas();
 
 async function setProfil() {
 	const parent = document.getElementById("app");
@@ -7129,8 +7264,10 @@ function setProperties() {
 	
 	const prtRiwayat = document.getElementById("sub-riwayat");
 	pembuatButtonGambar(prtRiwayat, [
-		["btn", "Penjualan", async () => {await cek("riwayat penjualan", () => riwayat.riwayatPenjualan())}, "Pictures/riwayat_transaksi.png"],
-		["btn", "Aktivitas", async () => {await cek("aktivitas", () => riwayat.riwayatAktivitas())}, "Pictures/riwayat_aktivitas.png"],
+		["btn", "Penjualan", async () => {await cek("riwayat penjualan", () => riju.setup())}, "Pictures/riwayat_transaksi.png"],
+		//["btn", "Penjualan", async () => {await cek("riwayat penjualan", () => riwayat.riwayatPenjualan())}, "Pictures/riwayat_transaksi.png"],
+		//["btn", "Aktivitas", async () => {await cek("aktivitas", () => riwayat.riwayatAktivitas())}, "Pictures/riwayat_aktivitas.png"],
+		["btn", "Aktivitas", async () => {await cek("aktivitas", () => riwak.setup())}, "Pictures/riwayat_aktivitas.png"],
 		["btn", "Retur", async () => {await cek("riwayat retur", () => riwayat.riwayatRetur())}, "Pictures/riwayat retur.png"],
 		["btn", "Keuangan", async () => {await cek("riwayat keuangan", () => riwayat.riwayatKeuangan())}, "Pictures/riwayat_keuangan.png"],
 		["btn", "Login", async () => { await cek("login", () => riwayat.riwayatLogin()) }, "Pictures/login.png"]

@@ -1401,8 +1401,9 @@ class Retur {
 		this.tengah.innerHTML = "";
 		const seksi = pembuatField(this.tengah, "Pengembalian barang");
 		makeLabel("Masukkan nomor transaksi lalu tekan Enter", "biasa", seksi);
-		const atas = polos(seksi, "container-horizontal");
-		this.inputRetur = entryMaker("Cari transaksi...", "text", "Pictures/cari.png", atas);
+		const atas = makeParent("container-horizontal", seksi);
+		
+		this.inputRetur = entryMaker("Cari transaksi...", "text", "Pictures/cari.png", atas);	
 		const keranjangRetur = makeButton("btns", "", () => this.lookAtkeranjangRetur(), "Pictures/checkout.png", atas);
 		keranjangRetur.style.position = "relative";
 		

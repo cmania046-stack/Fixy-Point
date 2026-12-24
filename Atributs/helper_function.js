@@ -637,11 +637,10 @@ function makeFlyParent(e) {
 	p.style.flexDirection = "column";
 	p.style.left = `${e.pageX}px`;
 	p.style.top = `${e.pageY}px`;
-	
 	const badge = makeLabel("x", "badge", p);
 	badge.style.top = "-5px";
 	badge.style.right = "-5px";
-	badge.onclick = () => { p.classList.add("hidden"); }
+	badge.onclick = () => { p.remove(); }
 	document.body.appendChild(p);
 	return p;
 }

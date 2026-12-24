@@ -789,6 +789,7 @@ app.get("/manajemen_keuangan", (req,res) => { res.sendFile(path.join(folderHtml,
 app.get("/transaksi", (req,res) => { res.sendFile(path.join(folderHtml, "transaksi.html")); });
 app.get("/customer", (req,res) => { res.sendFile(path.join(folderHtml, "Customer2.html")); });
 app.get("/shift_and_karyawan", (req,res) => { res.sendFile(path.join(folderHtml, "shift & karyawan.html")); });
+app.get("/produk_digital", (req,res) => { res.sendFile(path.join(folderHtml, "produk_digital.html")); });
 app.get("/tabel_tabel", (req, res) => {
 	res.json(existedTable);
 });
@@ -2184,10 +2185,11 @@ app.post("/get_all_data", async (req, res) => {
 		const prepaid = await getData("prepaid", dat);
 		const socialMedia = await getData("social-media", dat);
 		const game = await getData("game-feature", dat);
-		if (!profil.result || !prepaid.result || !socialMedia.result || !game.result) return res.json({
-			stat: "Gagal",
-			pesan: "Data kosong"
-		});
+		const gagalVip = Object.entries({ profil, prepaid, socialMedia, game })
+			.filter(([, h]) => !h.result)
+			.map(([nama, h]) => `${nama}: ${h.message}`);
+		
+		if (gagalVip.length) return res.json({ stat: "Gagal", pesan: gagalVip.join("\n") });
 		await pool.query(`INSERT INTO vipayment (
 			id, profile, prepaid, social_media, game_feature
 		) VALUES ($1, $2, $3, $4, $5) ON CONFLICT(id)
