@@ -3521,113 +3521,22 @@ class Produk {
 
 let infoCadangan = {};
 
-class OpsiTransaksi {
-	constructor() {
-		this.keranjangRetur = [];
-		this.totalRetur = 0;
-		this.dt = []
-	}
-	
-	offlineTrx() {
-		resetJudul("Transaksi Offline");
-		this.tengah.innerHTML = "";
-		const trx = localStorage.getItem("transaksi_offline");
-		const data = trx ? JSON.parse(trx) : [];
-		if (!data.length) { this.tengah.appendChild(makeLabel("Data transaksi offline tidak tersedia", "jdl")); return; }
-		const atas = makeParent("container-horizontal");
-		const tengah = makeParent("container");
-		tengah.appendChild(makeButton("invisible-btn", "Data transaksi offline", null, "Pictures/off.png"));
-		const tabel = makeTable(`
-			<tr>
-				<th>Nomor transaksi</th>
-				<th>Pembeli</th>
-				<th>Total belanja</th>
-				<th>Total bayar</th>
-				<th>Total kembalian</th>
-				<th>Operator</th>
-				<th>Termasuk pending</th>
-			</tr>
-		`);
-		tengah.appendChild(tabel);
-		for (const item of data) {
-			const tr = document.createElement("tr");
-			tr.innerHTML = `
-				<td>${item.no_trans}</td>
-				<td>${item.pembeli}</td>
-				<td>${formatMataUang(item.total)}</td>
-				<td>${formatMataUang(item.bayar)}</td>
-				<td>${formatMataUang(item.kembali)}</td>
-				<td>${item.operator}</td>
-				<td>${item.is_pending === true ? "✅" : "❌"}</td>
-			`;
-			tr.onclick = (e) => {
-				const p = makeParent("dropdown-overlay");
-				p.style.display = "flex";
-				p.style.flexDirection = "column";
-				p.style.top = `${e.pageY}px`;
-				p.style.left = `${e.pageX}px`;
-				document.body.appendChild(p);
-				pembuatButtonGambar(p, [
-					["invisible-btn", "Detail", () => this.detailTrxOff(item), "Pictures/cari.png"],
-					["invisible-btn", "Upload", () => this.uploadKeServer([item]), "Pictures/website.png"],
-					["invisible-btn", "Hapus", () => this.hapusTransaksiOffline([item]), "Pictures/hapus.png"]
-				]);
-			}
-			tabel.appendChild(tr);
-		}
-		pembuatButtonGambar(atas, [
-			["invisible-btn", "Konfigurasi ke server", () => this.uploadKeServer(data), "Pictures/link.png"],
-			["invisible-btn", "Hapus semua", () => this.hapusTransaksiOffline(data), "Pictures/hapus.png"]
-		]);
-		for (const item of [tengah, atas]) this.tengah.appendChild(item);
-	}
-	
-	detailTrxOff(item) {
-		const keranjang = item.items ?? [];
-		const wadah = pembuatJendela();
-		wadah.appendChild(makeButton("invisible-btn", "Data isi keranjang", null, "Pictures/checkout.png"));
-		
-		for (const item of keranjang) {
-			const p = makeParent("container");
-			p.style.display = "grid";
-			p.style.gridTemplateColumns = "repeat(3,1fr)";
-			wadah.appendChild(p);
-			for (const [key, value] of Object.entries(item)) {
-				let val = String(value);
-				if ([
-					"harga_jual",
-					"subtotal_jual",
-					"harga_modal",
-					"subtotal_modal",
-					"harga_asli",
-					"potongan_diskon",
-					"potongan_tingkat",
-					"laba"
-				].includes(key.toLowerCase())) val = formatMataUang(value);
-				for (const i of [
-					makeLabel(capitalize(key.replace(/_/g, " ")), "biasa"),
-					makeLabel(":", "biasa"),
-					makeLabel(val, "biasa")
-				]) p.appendChild(i);
-			}
-		}
-	}
-	
+class TransaksiOffline {
 	async hapusTransaksiOffline(data) {
 		if (!data.length) return;
-		if (await modalShow(confirm, "Hapus sekarang?", false)) {
+		if (await modalShow(confirm, "Hapus sekarang?")) {
 			for (const i of data) {
 				const d = localStorage.getItem("transaksi_offline");
 				const dt = d ? JSON.parse(d) : [];
 				localStorage.setItem("transaksi_offline", JSON.stringify(dt.filter(p => p.no_trans.toLowerCase() !== i.no_trans.toLowerCase())));
 			}
-			this.offlineTrx();
+			this.setup();
 		}
 	}
 	
 	async uploadKeServer(data) {
 		if (!data.length) return;
-		if (await modalShow(confirm, "Upload data ke server?", false)) {
+		if (await modalShow(confirm, "Upload data ke server?")) {
 			for (const item of data) {
 				try {
 					const up = await postData("penjualan_campuran", item);
@@ -3638,212 +3547,90 @@ class OpsiTransaksi {
 					} else { continue; }
 				} catch { continue; }
 			}
-			this.offlineTrx();
+			this.setup();
 		}
 	}
 	
-	async cariTransaksi(parent, parent2) {
-		const noTrans = this.inputRetur.value.trim().toLowerCase();
-		const data = await getData("riwayat_penjualan_campuran");
-		const transaksi = data.find(a => a.no_trans.toLowerCase() === noTrans) ?? null;
-		this.dt = transaksi;
-		if (!transaksi) { await modalShow(gagal, "Transaksi tidak tersedia"); return; }
-		parent.innerHTML = "";
-		let keranjang = [];
-		
-		const tabel1 = makeTable(`
-			<tr>
-				<th>Aspek</th>
-				<th>Value</th>
-			</tr>
-		`);
-		parent.appendChild(tabel1);
-		for (const [key, value] of Object.entries(transaksi)){
-			if (!["id", "no_trans", "data_belanja"].includes(key.toLowerCase())) {
-				let val = value;
-				if (["total", "total_laba", "bayar", "kembali", "kena_pajak"].includes(key.toLowerCase())) {
-					val = formatMataUang(Math.round(value));
-				}
-				const tr = document.createElement("tr");
-				tr.innerHTML = `
-					<td>${capitalize(key.replace(/_/g, " "))}</td>
-					<td>${val}</td>
-				`;
-				tabel1.appendChild(tr);	
-			} else if (key.toLowerCase() === "data_belanja") { keranjang = JSON.parse(value); }
-		}
-		if (keranjang.length > 0) {
-			parent2.innerHTML = "";
-			for (const item of keranjang) {
-				const field = pembuatField(parent2, item.nama);
-				const prt = makeParent("container");
-				prt.style.display = "grid";
-				prt.style.gridTemplateColumns = "repeat(3,1fr)";
-				field.appendChild(prt);
-				
-				for (const [key, val] of [
-					["Barcode", item.barcode],
-					["Qty", item.qty_asli],
-					["Harga jual", formatMataUang(item.harga_jual)],
-					["Subtotal", formatMataUang(item.subtotal_jual)]
-				]) {
-					prt.appendChild(makeLabel(key, "biasa"));
-					prt.appendChild(makeLabel(":", "biasa"));
-					prt.appendChild(makeLabel(val, "biasa"));
-				}
-				
-				const entryQty = makeEntry("Masukkan qty retur", "number");
-				entryQty.value = item.qty_asli.toString();
-				const btnRetur = makeButton("btn", "Tambah keranjang", () => this.tambahKeranjangRetur(entryQty, item));
-				for (const i of [entryQty, btnRetur]) { field.appendChild(i); }
+	detailTrxOff(item) {
+		const keranjang = item.items ?? [];
+		const wadah = pembuatJendela();
+		const field = pembuatField(wadah, `Detail transaksi ${item.no_trans}`);	
+		makeLabel("Menampilkan data isi keranjang.\nTotal: " + keranjang.length + " produk.", "biasa", field);
+		const prTabel = makeParent("container", field); polos(prTabel);
+		const keys = Object.keys(keranjang[0]);
+		const tabel = headerMaker(prTabel, keys);
+		for (const i of keranjang) {
+			let teks = html``;
+			for (const j of keys) {
+				let val = [
+					"harga_jual","subtotal_jual","harga_modal",
+					"subtotal_modal","harga_asli","potongan_diskon",
+					"potongan_tingkat","laba"
+				].includes(j.toLowerCase()) ? formatMataUang(i[j]) : String(i[j]);
+				teks += `<td>${val}</td>`;
 			}
-		}
-		const inputs = parent2.querySelectorAll("input");
-		if (inputs.length > 0) { inputs[0].focus(); }
-		inputs.forEach((item,i) => {
-			const produk = keranjang[i];
-			item.addEventListener("keydown", (e) => {
-				if (e.key === "Enter") {
-					e.preventDefault();
-					if (i < inputs.length - 1) { this.tambahKeranjangRetur(item, produk); inputs[i+1].focus(); }
-					else { this.tambahKeranjangRetur(item, produk); this.lookAtkeranjangRetur(); }
-				}
-			});
-		});
-	}
-	
-	async tambahKeranjangRetur(qty, item) {
-		const q = safeInt(qty.value.trim());
-		if (q <= 0) return;
-
-		const itemRetur = this.keranjangRetur.find(a => a.id === item.id) ?? null;
-		const sudahAda = itemRetur ? itemRetur.jumlah : 0;
-		const qtyTotal = sudahAda + q;
-		if (qtyTotal > item.qty_asli) return;
-		const qtySisa = item.qty_asli - qtyTotal;
-		let subtotalRetur = 0;
-		let tipePromo = (item.tipe_promo || "").toLowerCase();
-		if (tipePromo === "diskon") {
-			let batal = 0;
-			if (qtySisa < (item.min_diskon || 0)) {
-				batal = (item.potongan_diskon || 0) / item.qty_asli * qtySisa;
-			} subtotalRetur = qtyTotal * item.harga_jual - batal;
-		} else if (tipePromo === "tingkat") {
-			let batal = 0;
-			if (qtySisa < (item.min_tingkat || 0)) {
-				batal = (item.potongan_tingkat || 0) / item.qty_asli * qtySisa;
-			}
-			const kotor = item.harga_jual / item.qty_asli * qtyTotal;
-			subtotalRetur = kotor - batal;
-		} else { subtotalRetur = qtyTotal * item.harga_jual; }
-		
-		if (subtotalRetur > 0) {
-			if (itemRetur) {
-				itemRetur.jumlah = qtyTotal
-				itemRetur.subtotal = subtotalRetur	
-			} else {
-				this.keranjangRetur.push({
-					id: item.id,
-					nama: item.nama,
-					jumlah: qtyTotal,
-					subtotal: subtotalRetur
-				})
-			}
-			this.totalRetur = this.keranjangRetur.reduce((sum, a) => sum + a.subtotal, 0);
-			this.badgeRetur.textContent = this.keranjangRetur.length.toString();
-		}
-	}
-	
-	lookAtkeranjangRetur() {
-		const parent = pembuatJendela();
-		const tabel = makeTable(`
-			<tr>
-				<th>Nama</th>
-				<th>Jumlah retur</th>
-				<th>Subtotal</th>
-				<th>Aksi</th>
-			</tr>
-		`);
-		parent.appendChild(makeLabel("Total retur: " + formatMataUang(this.totalRetur), "jdl"));
-		parent.appendChild(tabel);
-		for (const item of this.keranjangRetur) {
 			const tr = document.createElement("tr");
-			tr.innerHTML = `
-				<td>${item.nama}</td>
-				<td>${item.jumlah}</td>
-				<td>${formatMataUang(item.subtotal)}</td>
-				<td>
-					<img id="hapus" class="icon" alt="" onclick="opsiTransaksi.hapusItemRetur('${item.id}', event)">
-				</td>
-			`;
-			tr.querySelector("#hapus").src = "Pictures/hapus.png";
+			tr.innerHTML = teks;
 			tabel.appendChild(tr);
 		}
-		const inp = document.createElement("textarea");
-		inp.className = "entry";
-		inp.rows = "5";
-		inp.cols = "40";
-		const eksekusi = makeButton("btn", "Selesaikan", () => this.selesaikanRetur(inp.value.trim()));
-		parent.appendChild(makeLabel("Alasan retur", "jdl"));
-		parent.appendChild(inp);
-		parent.appendChild(eksekusi);
-		inp.focus();
-		const layarSentuh = window.matchMedia("(pointer: coarse)").matches;
+	}
+	
+	setup() {
+		resetJudul("Transaksi offline");
+		const t = document.getElementById("tgh");
+		t.innerHTML = "";
+		const trx = localStorage.getItem("transaksi_offline");
+		const data = trx ? JSON.parse(trx) : [];
+		const field = pembuatField(t, "Transaksi offline");
+		if (kosong(data)) {
+			const warn = makeLabel("Data transaksi offline tidak tersedia", "biasa", field);
+			warn.style.color = "red";
+			return;
+		}
+		const tabBar = makeParent("container-horizontal", field);
+		pembuatButtonGambar(tabBar, [
+			["invisible-btn", "Konfigurasi semua", () => this.uploadKeServer(data), "Pictures/link.png"],
+			["invisible-btn", "Hapus semua", () => this.hapusTransaksiOffline(data), "Pictures/hapus.png"]
+		]);
+		const info = makeLabel(`Menampilkan ${data.length} data transaksi offline`, "biasa", field);
+		const prTabel = makeParent("container", field); polos(prTabel);
+		const keys = Object.keys(data[0]);
+		const filteredKeys = keys.filter(p => p.toLowerCase() !== "items");
+		const tabel = headerMaker(prTabel, filteredKeys);
+		
+		for (const i of data) {
+			let teks = html``;
+			for (const j of filteredKeys) {
+				const k = j.toLowerCase();
+				let val = String(i[j]);
+				if (k === "is_pending") val = i[j] ? "✅" : "❌";
+				else if (["total", "bayar", "kembali"].includes(k)) val = formatMataUang(i[j]);
+				teks += `<td>${val}</td>`;
+			}
+			const tr = document.createElement("tr");
+			tr.innerHTML = teks;
+			tabel.appendChild(tr);
+			tr.onclick = (e) => {
+				const p = makeFlyParent(e);
+				pembuatButtonGambar(p, [
+					["invisible-btn", "Detail", () => this.detailTrxOff(i), "Pictures/cari.png"],
+					["invisible-btn", "Upload", () => this.uploadKeServer([i]), "Pictures/website.png"],
+					["invisible-btn", "Hapus", () => this.hapusTransaksiOffline([i]), "Pictures/hapus.png"]
+				]);
+			}
+		}
+		const warning = makeLabel("Penyimpanan lokal aplikasi terbatas. Harap lakukan konfigurasi data transaksi secara berkala. Segera hapus apabila transaksi telah diupload ke server!", "biasa", field);
+		warning.style.color = "red";
+	}
+}
 
-		if (!layarSentuh) {
-		    inp.addEventListener("keydown", (e) => {
-		        if (e.key === "Enter" && !e.shiftKey) {
-		            e.preventDefault();
-		            this.selesaikanRetur(inp.value.trim());
-		        }
-		    });
-		}
+class OpsiTransaksi {
+	constructor() {
+		this.keranjangRetur = [];
+		this.totalRetur = 0;
+		this.dt = []
 	}
-	
-	async selesaikanRetur(alasan) {
-		const data = {
-			belanja: this.dt,
-			retur: this.keranjangRetur,
-			alasan: alasan,
-			operator: user,
-			sumber: idDevice
-		}
-		if (await modalShow(confirm, "Data retur siap. Selesaikan sekarang?")) {
-			const up = await postDataKedua("proses_retur", data);
-			await message(up);
-			this.retur();
-		}
-	}
-	
-	hapusItemRetur(id, e) {
-		e.stopPropagation();
-		this.keranjangRetur = this.keranjangRetur.filter(a => a.id !== id);
-		this.badgeRetur.textContent = String(this.keranjangRetur.length);
-		this.totalRetur = this.keranjangRetur.reduce((sum, b) => sum + b.subtotal, 0);
-		this.lookAtkeranjangRetur();
-	}
-	
-	retur() {
-		resetJudul("Retur");
-		this.tengah.innerHTML = "";
-		const atas = makeParent("container-horizontal");
-		this.inputRetur = entryMaker("Cari transaksi...", "text", "Pictures/cari.png", atas);
-		const keranjangRetur = makeButton("btns", "", () => this.lookAtkeranjangRetur(), "Pictures/checkout.png");
-		keranjangRetur.style.position = "relative";
-		atas.appendChild(keranjangRetur);
-		
-		this.badgeRetur = makeLabel(this.keranjangRetur.length.toString(), "badge");
-		keranjangRetur.appendChild(this.badgeRetur);
-		
-		const bawah = makeParent("container");
-		const bawah2 = makeParent("container");
-
-		for(const item of [atas, bawah, bawah2]) { this.tengah.appendChild(item); }
-		this.inputRetur.addEventListener("keydown", (e) => {
-			if (e.key === "Enter") { e.preventDefault(); this.cariTransaksi(bawah, bawah2); }
-		});
-	}
-		
+			
 	async filterRiwayatPenjualan() {
 		const riwayat = await getData("riwayat_penjualan_campuran");
 		let hasilFilter = {};
@@ -3894,35 +3681,33 @@ class OpsiTransaksi {
 	async ringkasanTransaksi(periode) {
 		resetJudul("Ringkasan transaksi");
 		this.prt.innerHTML = "";
-		const parent = makeParent("prt");
-		this.prt.appendChild(parent);
-
+		const parent = makeParent("container", this.prt);
+		kisi(parent, "repeat(2,1fr");
+		
 		const dataHasil = await getDt(`get_data_sold_out_today/${periode}`);
 		if (dataHasil) {
 			const data = {
-				jumlah_transaksi: dataHasil.jumlah,
+				"jumlah transaksi": dataHasil.jumlah,
 				terjual: dataHasil.terjual,
 				total: dataHasil.total,
 				laba: dataHasil.laba,
 				data: dataHasil.data
 			}
-			const pr1 = pembuatField(parent, `Informasi penjualan ${periode.replace(/_/g, " ")}`);
-			pr1.style.display = "grid";
-			pr1.style.gridTemplateColumns = "repeat(3,1fr)";
+			
+			const pr1 = pembuatField(parent, `Informasi penjualan`);
+			makeLabel(`Menampilkan ringkasan transaksi ${periode.replace(/_/g, " ")}`, "biasa", pr1);
+			pr1.style.gridColumn = "1/-1";
+			const fr = makeParent("container", pr1); polos(fr);
+			kisi(fr, "repeat(3,1fr)");
+			
 			for (const [key, value] of Object.entries(data)) {
 				if (key.toLowerCase() !== "data") {
-					const lbla = makeLabel(capitalize(key.replace(/_/g, " ")), "biasa");
-					const titik = makeLabel(":", "biasa");
 					let val = formatMataUang(value);
-					if (key.toLowerCase() === "terjual") {
-						val = formatUnit(value, "unit");
-					} else if (key.toLowerCase() === "jumlah_transaksi") {
-						val = formatUnit(value, "kali transaksi");
-					}
-					const lblb = makeLabel(val, "biasa");
-					for (const item of [lbla, titik, lblb]) {
-						pr1.appendChild(item);
-					}
+					const k = key.toLowerCase();
+					if (k === "terjual") val = value + " unit";
+					else if (k === "jumlah transaksi") val = value + " kali transaksi";
+					for (const i of [capitalize(key), ":", val])
+						makeLabel(i, "teks", fr);
 				}
 			}
 			grafikMaker(
@@ -3939,29 +3724,25 @@ class OpsiTransaksi {
 				"Produk terjual dan jumlah transaksi",
 				["Produk terjual", "Jumlah transaksi"],
 				"Laporan jumlah transaksi",
-				[data.terjual, data.jumlah_transaksi]
+				[data.terjual, data["jumlah transaksi"]]
 			)
-			const tabel = makeTable(`
-					<tr>
-						<th>Id produk</th>
-						<th>Nama produk</th>
-						<th>Terjual</th>
-						<th>Pemasukan</th>
-						<th>Keuntungan</th>
-					</tr>
-				`)
-			for (const item of data.data) {
+			
+			const frTbl = makeParent("container", this.prt); polos(frTbl);
+			const key = Object.keys(data.data[0]);	
+			const tabel = headerMaker(frTbl, key );
+			for (const i of data.data) {
+				let teks = html``;
+				for (const j of key) {
+					const jk = j.toLowerCase();
+					let val = String(i[j]);
+					if (["total", "laba"].includes(jk)) val = formatMataUang(i[j]);
+					else if (jk === "terjual") val = i[j] + " unit";
+					teks += `<td>${val}</td>`;
+				}
 				const tr = document.createElement("tr");
-				tr.innerHTML = `
-						<td>${item.id_produk}</td>
-						<td>${item.nama}</td>
-						<td>${item.terjual}</td>
-						<td>${formatMataUang(item.total)}</td>
-						<td>${formatMataUang(item.laba)}</td>
-					`
+				tr.innerHTML = teks;
 				tabel.appendChild(tr);
 			}
-			this.prt.appendChild(tabel)
 		}
 	}
 	
@@ -4021,100 +3802,84 @@ class OpsiTransaksi {
 		}
 	}
 
-	async kelolaCadangan() {
-		resetJudul("Cadangan transaksi");
-		this.cadang = await getData("cadangan_keranjang");
+	setup() {
+		this.tengah = document.querySelector("#tgh");
 		this.tengah.innerHTML = "";
-		this.main = makeParent("frame");
-		this.tengah.appendChild(this.main);
-
-		for (const item of this.cadang) {
-			const frame = pembuatField(this.main, item.no);
-			const atas = makeParent("container");
-			atas.style.display = "grid";
-			atas.style.gridTemplateColumns = "repeat(3,1fr)";
-			const bawah = makeParent("container");
-			frame.appendChild(atas);
-			frame.appendChild(bawah);
-
-			for (const [key, value] of Object.entries(item)) {
-				if (!["no", "keranjang", "id"].includes(key.toLowerCase())) {
-					let val = String(value);
-					let tipe = "biasa";
-					if (key.toLowerCase() === "jumlah_dibayar") {
-						val = formatMataUang(value);
-						tipe = "jdl";
-					}
-					const a = makeLabel(key.toUpperCase().replace(/_/g, " "), tipe);
-					const b = makeLabel(":", tipe);
-					const c = makeLabel(val, tipe);
-					for (const d of [a, b, c]) {
-						atas.appendChild(d);
-					}
-				}
-			}
-			const keranjang = JSON.parse(item.keranjang);
-			const tabel = makeTable(`
-					<tr>
-						<th>Id produk</th>
-						<th>Barcode</th>
-						<th>Nama</th>
-						<th>Qty</th>
-						<th>Harga jual</th>
-					</tr>
-				`)
-			for (const k of keranjang) {
-				const tr = document.createElement("tr");
-				tr.innerHTML = `
-						<td>${k.id}</td>
-						<td>${k.barcode}</td>
-						<td>${k.nama}</td>
-						<td>${k.qty}</td>
-						<td>${formatMataUang(k.harga)}</td>
-					`
-				tabel.appendChild(tr);
-			}
-			bawah.appendChild(tabel);
-			const frameBawah = makeParent("container-horizontal", frame);
-			pembuatButtonGambar(frameBawah, [
-				["btns", "Selesaikan", () => { window.location.href = url + "transaksi"; }, "Pictures/checkout.png"],
-				["btns", "Hapus", () => this.hapusTrx(item.no), "Pictures/hapus.png"]
-			])
-		}
-	}
-
-	async hapusTrx(no) {
-		if (await modalShow("Konfirmasi", "Hapus transaksi " + no + "?", false)) {
-			const info = {
-				tabel: "cadangan_keranjang",
-				key: "no",
-				data: [no]
-			}
-			const hasil = await postDataKedua("hapus_serbaguna", info)
-			await message(hasil)
-		}
-	}
-	
-	setTengah() {
-		this.tengah.innerHTML = "";
-		const btnFr = makeParent("container-horizontal");
-		pembuatButtonGambar(btnFr, [
+		const fieldMenu = pembuatField(this.tengah, "Menu");
+		const bar = makeParent("container-horizontal", fieldMenu); polos(bar);
+		pembuatButtonGambar(bar, [
 			["invisible-btn", "Hari ini", () => this.ringkasanTransaksi("hari_ini"), "Pictures/day.png"],
 			["invisible-btn", "Minggu ini", () => this.ringkasanTransaksi("minggu_ini"), "Pictures/week.png"],
 			["invisible-btn", "Bulan ini", () => this.ringkasanTransaksi("bulan_ini"), "Pictures/month.png"],
 			["invisible-btn", "Prediksi penjualan harian", () => this.prediksiPenjualan(), "Pictures/prediksi.png"]
 		])
-
-		this.prt = makeParent("container");
-		for (const fr of [btnFr, this.prt]) {
-			this.tengah.appendChild(fr);
-		}
-	}
-	setup() {
-		this.tengah = document.querySelector("#tgh");
-		this.tengah.innerHTML = "";
-		this.setTengah();
+		
+		this.prt = makeParent("container", this.tengah); polos(this.prt);
 		this.ringkasanTransaksi("hari_ini");
+	}
+}
+
+class RiwayatLogin {
+	constructor() {
+		this.riwayat = [];
+		this.dataAktif = [];
+		this.tampil = 50;
+		this.sudahTampil = 0;
+	}
+	
+	async lihatRiwayat() {
+		this.legend.textContent = "Data riwayat login";
+		const data = await getData("riwayat_login");
+		this.info.textContent = `Menampilkan ${data.length} data`;
+		this.fr.innerHTML = "";
+		
+	}
+	
+	async setup() {
+		const t = document.getElementById("tgh");
+		t.innerHTML = "";
+		resetJudul("Riwayat login");
+		
+		const atas = pembuatField(t, "Menu");
+		const fatas = makeParent("container-horizontal", atas); polos(fatas);
+		pembuatButtonGambar(fatas, [
+			["invisible-btn", "Info", () => this.setup(), "Pictures/kelola_pendaftar.png"],
+			["invisible-btn", "Riwayat login", () => this.lihatRiwayat(), "Pictures/tentang_app.png"],
+			["invisible-btn", "Hapus riwayat", () => this.bersihkanRiwayatLogin(), "Pictures/hapus.png"]
+		]);
+		
+		const tengah = pembuatField(t, "Operator aktif");
+		const warn = makeLabel("Operator aktif saat ini. Harap tidak menggunakan akun operator lain untuk login!", "biasa", tengah);
+		warn.style.color = "red";
+		const ptengah = makeParent("container", tengah); kisi(ptengah, "repeat(3,1fr)");
+		const dataAktif = {
+			"Id device": localStorage.getItem("id_device"),
+			"Operator": user,
+			"Inisial code": inisialCode
+		}
+		for (const [k,v] of Object.entries(dataAktif)) {
+			for (const i of [k,":",v]) makeLabel(i, "teks", ptengah);
+		}
+		
+		const bawah = pembuatField(t, "Data login terakhir");
+		const data = await getDt("get_last_login");
+		makeLabel(`Menampilkan ${data.length} data`, "biasa", bawah);
+		if (kosong(data)) {
+			const label = makeLabel("Data login terakhir tidak tersedia", "biasa", bawah);
+			label.style.color = "red";
+			return;
+		}
+		this.fr = makeParent("container", bawah); polos(fr);
+		const keys = Object.keys(data[0]);
+		const tabel = headerMaker(this.fr, keys);
+		for (const i of data) {
+			let teks = html``;
+			for (const j of keys) teks += `<td>${i[j]}</td>`;
+			const tr = document.createElement("tr");
+			tr.innerHTML = teks;
+			tabel.appendChild(tr);
+		}
+		this.legend = bawah.querySelector("legend");	
 	}
 }
 
@@ -4243,273 +4008,6 @@ class Riwayat {
 			this.riwayatLogin();
 		}
 	}
-
-	lihatDetailKeuangan(item) {
-		makeWindow();
-		const prt = document.querySelector(".lc-content");
-		const parent = makeParent("container");
-		prt.innerHTML = "";
-		prt.appendChild(parent);
-		parent.style.display = "grid";
-		parent.style.gridTemplateColumns = "repeat(3,1fr)";
-
-		for (const [key, value] of Object.entries(item)) {
-			let val = String(value);
-			if (["kas", "persediaan", "aset_lain", "pendapatan", "hpp", "beban"].includes(key.toLowerCase())) {
-				val = formatMataUang(Math.round(value));
-			}
-			const a = makeLabel(key.toUpperCase().replace(/_/g, " "), "biasa");
-			const b = makeLabel(":", "biasa");
-			const c = makeLabel(val, "biasa");
-			for (const i of [a,b,c]) {
-				parent.appendChild(i);
-			}
-		}
-
-	}
-	
-	tampilkanRiwayatKeuangan() {
-		if (this.sudahTampil >= this.dataKeuangan.length) return;
-		const forTampil = this.dataKeuangan.slice(
-			this.sudahTampil, this.sudahTampil + this.perTampil
-		);
-		this.forTampil.innerHTML = "";
-		const tabel = makeTable(`
-			<tr>
-				<th>Tanggal</th>
-				<th>Jenis</th>
-				<th>Kas</th>
-				<th>Persediaan</th>
-				<th>Aset lain</th>
-				<th>Pendapatan</th>
-				<th>Hpp</th>
-				<th>Beban</th>
-			</tr>
-		`);
-		this.forTampil.appendChild(tabel);
-		for (const item of forTampil) {
-			const tr = document.createElement("tr");
-			tr.innerHTML = `
-				<td>${item.tanggal}</td>
-				<td>${item.jenis}</td>
-				<td>${formatMataUang(Math.round(item.kas))}</td>
-				<td>${formatMataUang(Math.round(item.persediaan))}</td>
-				<td>${formatMataUang(Math.round(item.aset_lain))}</td>
-				<td>${formatMataUang(Math.round(item.pendapatan))}</td>
-				<td>${formatMataUang(Math.round(item.hpp))}</td>
-				<td>${formatMataUang(Math.round(item.beban))}</td>
-			`;
-			tr.onclick = () => this.lihatDetailKeuangan(item);
-			tabel.appendChild(tr);
-		}
-		this.sudahTampil += forTampil.length;
-	}
-	
-	riwayatKeuangan() {
-		resetJudul("Riwayat keuangan");
-		this.perTampil = 100;
-		this.sudahTampil = 0;
-		
-		this.forTampil = makeParent("container");
-		this.tengah.innerHTML = "";
-		
-		const btn = makeButton("btn", "Lainnya >", () => this.tampilkanRiwayatKeuangan());
-		for (const item of [this.forTampil, btn]) this.tengah.appendChild(item);
-		this.tampilkanRiwayatKeuangan();
-	}
-	
-	async riwayatRetur() {
-		resetJudul("Riwayat retur");
-		const data = await getData("riwayat_retur");
-		this.tengah.innerHTML = "";
-		const prt = makeParent("frame");
-		this.tengah.appendChild(prt);
-		for (const item of data) {
-			const fr1 = pembuatField(prt, item.no_trans);
-			const parent = makeParent("container");
-			parent.style.display = "grid";
-			parent.style.gridTemplateColumns = "repeat(3,1fr)";
-			fr1.appendChild(parent);
-			prt.appendChild(fr1);
-			
-			const dataRetur = JSON.parse(item.data);
-			
-			for (const [key, value] of [
-				["Waktu", item.waktu],
-				["Pembeli", item.pembeli || "-"],
-				["Alasan", item.alasan || "-"],
-				["Total retur", formatMataUang(dataRetur.reduce((sum, a) => sum + a.subtotal, 0))]
-			]) {
-				for (const item of [
-					makeLabel(key, "teks"),
-					makeLabel(":", "teks"),
-					makeLabel(value, "teks")
-				]) { parent.appendChild(item); }
-			}
-			
-			const tabel = makeTable(`
-				<tr>
-					<th>Id produk</th>
-					<th>Nama produk</th>
-					<th>Jumlah</th>
-					<th>Subtotal</th>
-				</tr>
-			`);
-			for (const p of dataRetur) {
-				const tr = document.createElement("tr");
-				tr.innerHTML = `
-					<td>${p.id}</td>
-					<td>${p.nama}</td>
-					<td>${p.jumlah}</td>
-					<td>${formatMataUang(p.subtotal)}</td>
-				`;
-				tabel.appendChild(tr);
-			}
-			const frame = makeParent("container-horizontal");
-			frame.style.border = "none";
-			frame.style.boxShadow = "none";
-			for (const k of [tabel, frame]) {
-				k.style.gridColumn = "1/-1";
-				parent.appendChild(k);
-			}
-			pembuatButtonGambar(frame, [
-				["btns", "Hapus", () => this.hapusRiwayatRetur(item.id), "Pictures/hapus.png"]
-			]);
-		}
-	}
-	
-	async hapusRiwayatRetur(id) {
-		if (await modalShow(confirm, `Hapus riwayat retur ${id} sekarang?`, false)) {
-			const hapus = await postDataKedua("hapus_serbaguna", { tabel: "riwayat_retur", key: "id", data: [id] });
-			await message(hapus);
-			this.riwayatRetur();
-		}
-	}	
-	
-	detailRiwayatAktivitas(data) {
-		const wadah = pembuatJendela();
-		const main = makeParent("container");
-		main.style.display = "grid";
-		main.style.gridTemplateColumns = "repeat(3,1fr)";
-		wadah.appendChild(main);
-		for (const [key, value] of Object.entries(JSON.parse(data))) {
-			const a = makeLabel(key.replace(/_/g, " "), "biasa");
-			const b = makeLabel(":", "biasa");
-			let val = String(value);
-			if (["harga", "total", "harga_beli", "harga_modal", "harga_jual"].includes(key.toLowerCase())) {
-				val = formatMataUang(value);
-			} else if (["password", "answer"].includes(key.toLowerCase())) {
-				val = "*********";
-			}
-			const c = makeLabel(val, "biasa");
-			for (const item of [a, b, c]) {
-				main.appendChild(item);
-			}
-		}
-	}
-	async hapusRiwayatAktivitas(id) {
-		if (await modalShow(confirm, "Hapus riwayat sekarang?")) {
-			const data = { id: id };
-			const up = await postDataKedua("hapus_riwayat_aktivitas", data);
-			await message(up);
-			this.riwayatAktivitas();
-		}
-	}
-	async hapusSeluruhRiwayat() {
-		if (await modalShow(confirm, "Hapus seluruh riwayat aktivitas?")) {
-			const hapus = await postDataKedua("clear_all_rows", {tabel: "riwayat_utama"});
-			const rs = message(hapus);
-			if (rs) {
-				this.riwayatAktivitas();
-			}
-		}
-	}
-	
-	async riwayatAktivitas() {
-		resetJudul("Riwayat aktivitas");
-		this.sudahMuat = 0;
-		this.perMuat = 100;
-		
-		this.tengah.innerHTML = "";
-		const atas = makeParent("container-horizontal", this.tengah);
-		const bawah = makeParent("container", this.tengah);
-		
-		const filterPeriode = pembuatCombo(atas, "Hari ini", ["Minggu ini", "Bulan ini", "Semua periode"]);
-		const filterOperator = pembuatCombo(atas, "Semua operator", [...new Set(this.pengguna.map(p => p.nama))]);
-		const filterTanggal = makeEntry("", "date", atas);
-		
-		pembuatButton(atas, [
-			["btn btn-cancel", "Ambil data", () => this.getDataAktivitas(bawah, filterPeriode, filterOperator)],
-			["btn btn-cancel", "Filter tanggal", () => this.getDataTanggal(bawah, filterTanggal, filterOperator)]
-		]);
-		makeButton("btn", "Lainnya »", () => this.tampilkanAktivitas(bawah), null, this.tengah);
-	}
-
-	async getDataTanggal(p, tanggal, opr) {
-		p.innerHTML = "";
-		const tgl = tanggal.value;
-		const op = opr.value;
-		const dataFilter = {
-			tanggal: tgl,
-			operator: op
-		}
-		const data = await getDt("filter_aktivitas/" + JSON.stringify(dataFilter));
-		this.aktivitas = data;
-		this.sudahMuat = 0;
-		this.tampilkanAktivitas(p);
-	}
-	
-	async getDataAktivitas(p, periode, opr) {
-		p.innerHTML = "";
-		const prd = periode.value, oper = opr.value;
-		const dataFilter = { periode: prd, operator: oper }
-		const data = await getDt("filter_aktivitas_periode/" + JSON.stringify(dataFilter));
-		this.aktivitas = data;
-		this.sudahMuat = 0;
-		this.tampilkanAktivitas(p);
-	}
-	
-	tampilkanAktivitas(p) {
-		if (!this.aktivitas.length) { p.appendChild(makeLabel("Data tidak tersedia", "jdl")); return; }
-		if (this.sudahMuat >= this.aktivitas.length) return;
-		p.innerHTML = "";
-		if (!this.aktivitas.length) { p.appendChild(makeLabel("Data kosong", "jdl")); return; }
-		const forTampil = this.aktivitas.slice(this.sudahMuat, this.sudahMuat + this.perMuat);
-		
-		const tabel = makeTable(`
-			<tr>
-				<th>Waktu</th>
-				<th>Aksi</th>
-				<th>Operator</th>
-				<th>Sumber</th>
-			</tr>
-		`);
-		p.appendChild(tabel);
-		for (const i of forTampil) {
-			const tr = document.createElement("tr");
-			tr.innerHTML = `
-				<td>${i.waktu}</td>
-				<td>${i.aksi}</td>
-				<td>${i.operator}</td>
-				<td>${i.sumber}</td>
-			`;
-			tr.onclick = (e) => {
-				const parent = makeParent("dropdown-overlay");
-				parent.style.display = "flex";
-				parent.style.flexDirection = "column";
-				parent.style.top = `${e.pageY}px`;
-				parent.style.left = `${e.pageX}px`;
-				
-				pembuatButtonGambar(parent, [
-					["invisible-btn", "Detail", () => this.detailRiwayatAktivitas(i.data), "Pictures/cari.png"],
-					["invisible-btn", "Hapus", () => this.hapusRiwayatAktivitas(i.id), "Pictures/hapus.png"]
-				]);
-				document.body.appendChild(parent);
-			}
-			tabel.appendChild(tr);
-		}
-		this.sudahMuat += forTampil.length;
-	}
 	
 	async setup() {
 		resetJudul("Riwayat");
@@ -4517,6 +4015,209 @@ class Riwayat {
 		this.pengguna = await getData("users");
 		this.tengah = document.querySelector(".tengah");
 		this.tengah.innerHTML = "";
+	}
+}
+
+function headerMaker(parent, header) {
+	let head = "<tr>";
+	for (const item of header) head += `<th>${capitalize(item.replaceAll("_"," "))}</th>`;
+	head += "</tr>";
+	const tabel = makeTable(head);
+	tabelGulir(parent, tabel);
+	return tabel;
+}
+
+class RiwayatKeuangan {
+	constructor() {
+		this.dataAktif = [];
+		this.sudahTampil = 0;
+		this.tampil = 50;
+		this.riwayat = [];
+	}
+	
+	showInfo() {
+		this.info.textContent = `Menampilkan ${this.dataAktif.length} dari ${this.riwayat.length} dari data terbaru.`;
+	}
+	
+	prevAndNext(opr = "+") {
+		const total = this.riwayat.length;
+		const maxPage = Math.ceil(total / this.tampil);
+		let page = Math.ceil(this.sudahTampil / this.tampil);
+		page = opr === "+" ? page + 1 : page - 1;
+		if (page < 1 || page > maxPage) return;
+	
+		const start = (page - 1) * this.tampil;
+		this.dataAktif = this.riwayat.slice(start, start + this.tampil);
+		this.sudahTampil = start + this.dataAktif.length;
+		this.showInfo();
+		this.tampilkan();
+	}
+	
+	tampilkan() {
+		this.tabel.tBodies[0].innerHTML = "";
+		for (const i of this.dataAktif) {
+			let teks = html``;
+			for (const j of this.header) {
+				let t = [
+					"pendapatan",
+					"kas",
+					"persediaan",
+					"aset_lain",
+					"beban", "hpp"
+				].includes(j.toLowerCase()) ?
+					formatMataUang(i[j]) : i[j];
+				teks += `<td>${t}</td>`;
+			}
+			const tr = document.createElement("tr");
+			tr.innerHTML = teks;
+			this.tabel.appendChild(tr);
+		}
+	}
+	
+	filterJenis() {
+		const j = this.jenis.value.toLowerCase();
+		this.dataAktif = this.riwayat.filter(p => p.jenis.toLowerCase() === j);
+		this.showInfo();
+		this.tampilkan();
+	}
+	
+	filterTanggal() {
+		const tgl = new Date(this.tanggal.value.trim());
+		const teksTanggal = `${tgl.getDate()}/${tgl.getMonth() + 1}/${tgl.getFullYear()}`;
+		this.dataAktif = this.riwayat.filter(p =>
+			p.tanggal.split(" ")[0] === teksTanggal);
+		this.showInfo();
+		this.tampilkan();
+	}
+	
+	async setup() {
+		resetJudul("Riwayat keuangan");
+		this.riwayat = await getData("keuangan_lengkap");
+		const t = document.getElementById("tgh");
+		t.innerHTML = "";
+		const menuField = pembuatField(t, "Menu");
+		const f = makeParent("container-horizontal", menuField); polos(f);
+		
+		this.jenis = pembuatCombo(f, "- Pilih jenis -", [...new Set(this.riwayat.map(p => p.jenis))]);
+		this.tanggal = makeEntry("", "date", f);
+		
+		const dataField = pembuatField(t, "Data riwayat keuangan lengkap");
+		this.info = makeLabel("", "biasa", dataField);
+		const f2 = makeParent("container", dataField); polos(f2);
+		this.header = Object.keys(this.riwayat[0]).filter(p => !["id", "created_at"].includes(p.toLowerCase()));
+		this.tabel = headerMaker(f2, this.header);
+		
+		const f3 = makeParent("container-horizontal", t); polos(f3);
+		pembuatButton(f3, [
+			["btn", "Sebelumnya", () => this.prevAndNext("-")],
+			["btn", "Berikutnya", () => this.prevAndNext("+")]
+		]);
+		[...f3.children].forEach(c => {
+			c.style.flex = "1 1 0";
+			c.style.width = "auto";
+			c.style.minWidth = "0";
+		});
+		this.prevAndNext("+");
+		this.jenis.onchange = () => this.filterJenis();
+		this.tanggal.onchange = () => this.filterTanggal();
+	}
+}
+
+class RiwayatRetur {
+	constructor() {
+		this.retur = [];
+		this.dataAktif = [];
+	}
+	
+	tampilkan() {
+		this.info.textContent = `Menampilkan ${this.dataAktif.length} dari ${this.retur.length}.\nKlik baris tabel untuk opsi lebih lanjut!`;
+		this.tabel.tBodies[0].innerHTML = "";
+		for (const i of this.dataAktif) {
+			let teks = html``;
+			for (const p of this.headerList) teks += `<td>${i[p]}</td>`;
+			const tr = document.createElement("tr");
+			tr.innerHTML = teks;
+			this.tabel.appendChild(tr);
+			tr.onclick = (e) => {
+				const p = makeFlyParent(e);
+				pembuatButtonGambar(p, [
+					["invisible-btn", "Detail", () => this.detail(JSON.parse(i.data), i.no_trans, i.waktu), "Pictures/cari.png"],
+					["invisible-btn", "Hapus", () => this.hapusRiwayatRetur(i.id, i.no_trans), "Pictures/hapus.png"]
+				]);
+			}
+		}
+	}
+	
+	async hapusRiwayatRetur(id, no) {
+		if (await modalShow(confirm, `Hapus riwayat retur ${no} sekarang?`, false)) {
+			if (await message(await postDataKedua("hapus_serbaguna", { tabel: "riwayat_retur", key: "id", data: [id] }))) this.setup();
+		}
+	}	
+	
+	async detail(data, no, waktu) {
+		const p = pembuatJendela();
+		const field = pembuatField(p, `Detail retur transaksi ${no}`);
+		makeLabel(`Tanggal: ${waktu}`, "biasa", field);
+		makeLabel(`Data retur`, "teks", field);
+		const pp = makeParent("container", field); polos(pp);
+		const h1 = Object.keys(data[0]);
+		const tabel = headerMaker(pp, h1);
+		for (const t of data) {
+			let teks = html``;
+			for (const x of h1) teks += `<td>${x.toLowerCase() === "subtotal" ? formatMataUang(t[x]) : t[x]}</td>`;
+			const tr = document.createElement("tr");
+			tr.innerHTML = teks;
+			tabel.appendChild(tr);
+		}
+		
+		makeLabel("Data asli", "teks", field);
+		const dataAsli = await postDataKedua("get_transaksi", {no: no});
+		const dt = dataAsli.data ?? [];
+		if (kosong(dt)) {
+			const lbl = makeLabel("WARNING: Transaksi asli mungkin telah terhapus!", "biasa", field);
+			lbl.style.color = "red";
+			return;
+		}
+		const ppp = makeParent("container", field); polos(ppp);
+		const h2 = Object.keys(dt[0]);
+		const tabel2 = headerMaker(ppp, h2);
+		for (const i of dt) {
+			let teks = html``;
+			for (const a of h2) {
+				let isi = [
+					"subtotal_modal",
+					"subtotal_jual",
+					"harga_modal",
+					"harga_jual",
+					"potongan_diskon",
+					"potongan_tingkat",
+					"harga_asli",
+					"laba"
+				].includes(a.toLowerCase()) ?
+				formatMataUang(i[a]) :
+				i[a];
+				teks += `<td>${isi}</td>`;
+			}
+			const tr = document.createElement("tr");
+			tr.innerHTML = teks;
+			tabel2.appendChild(tr);
+		}
+	}
+	
+	async setup() {
+		resetJudul("Riwayat retur");
+		this.retur = await getData("riwayat_retur");
+		const p = document.getElementById("tgh");
+		p.innerHTML = "";
+		const f = pembuatField(p, "Riwayat retur");
+		makeLabel("Cari transaksi", "teks", f);
+		this.cari = entryMaker("Masukkan nomor transaksi...", "text", "Pictures/cari.png", f);
+		this.info = makeLabel("", "biasa", f);
+		const pt = makeParent("container", f); polos(pt);
+		this.headerList = Object.keys(this.retur[0]).filter(p => !["id", "data", "created_at"].includes(p.toLowerCase()));
+		this.tabel = headerMaker(pt, this.headerList);
+		this.dataAktif = this.retur;
+		this.tampilkan();
 	}
 }
 
@@ -6613,11 +6314,14 @@ const dash = new Dashboard();
 const command = new CommandPrompt();
 const openMenu = new Open();
 const akses = new HakAkses();
-//const digital = new ProdukDigital();
 const kalkulator = new Kalkulator();
 const voucher = new Voucher();
 const riju = new RiwayatPenjualan();
 const riwak = new RiwayatAktivitas();
+const riret = new RiwayatRetur();
+const rikeu = new RiwayatKeuangan();
+const off = new TransaksiOffline();
+const logHis = new RiwayatLogin();
 
 async function setProfil() {
 	const parent = document.getElementById("app");
@@ -6679,20 +6383,16 @@ function setProperties() {
 	pembuatButtonGambar(prtTransaksi, [
 		["btn", "Rekap", async () => {await cek("rekap", () => opsiTransaksi.setup())}, "Pictures/transaksi_laporan.png"],
 		["btn", "Penjualan", async() => {await cek("penjualan", () => goPenjualan())}, "Pictures/trolly.png"],
-		["btn", "Cadangan", async () => {await cek("cadangan", () => opsiTransaksi.kelolaCadangan())}, "Pictures/transaksi_cadangan.png"],
-		["btn", "Retur", async () => {await cek("retur transaksi", () => opsiTransaksi.retur())}, "Pictures/return_icon.png"],
-		["btn", "Offline", async () => {await cek("offline", () => opsiTransaksi.offlineTrx())}, "Pictures/off.png"]
+		["btn", "Offline", async () => {await cek("offline", () => off.setup())}, "Pictures/off.png"]
 	]);
 	
 	const prtRiwayat = document.getElementById("sub-riwayat");
 	pembuatButtonGambar(prtRiwayat, [
 		["btn", "Penjualan", async () => {await cek("riwayat penjualan", () => riju.setup())}, "Pictures/riwayat_transaksi.png"],
-		//["btn", "Penjualan", async () => {await cek("riwayat penjualan", () => riwayat.riwayatPenjualan())}, "Pictures/riwayat_transaksi.png"],
-		//["btn", "Aktivitas", async () => {await cek("aktivitas", () => riwayat.riwayatAktivitas())}, "Pictures/riwayat_aktivitas.png"],
 		["btn", "Aktivitas", async () => {await cek("aktivitas", () => riwak.setup())}, "Pictures/riwayat_aktivitas.png"],
-		["btn", "Retur", async () => {await cek("riwayat retur", () => riwayat.riwayatRetur())}, "Pictures/riwayat retur.png"],
-		["btn", "Keuangan", async () => {await cek("riwayat keuangan", () => riwayat.riwayatKeuangan())}, "Pictures/riwayat_keuangan.png"],
-		["btn", "Login", async () => { await cek("login", () => riwayat.riwayatLogin()) }, "Pictures/login.png"]
+		["btn", "Retur", async () => {await cek("riwayat retur", () => riret.setup())}, "Pictures/riwayat retur.png"],
+		["btn", "Keuangan", async () => {await cek("riwayat keuangan", () => rikeu.setup())}, "Pictures/riwayat_keuangan.png"],
+		["btn", "Login", async () => { await cek("login", () => logHis.setup()) }, "Pictures/login.png"]
 	]);
 	
 	const prtLaporan = document.getElementById("sub-laporan");

@@ -23,6 +23,7 @@ const listTanggal = [
 const listWaktu = ["H:m:s", "H/m/s", "H.m.s", "H:m", "H/m", "H.m"];
 
 const allowedMethods = [
+	"get_transaksi",
 	"cairkan_gaji",
 	"edit_anggota_shift",
 	"tambah_shift",
@@ -2280,6 +2281,17 @@ class PostData {
 	constructor(data, req) {
 		this.data = data;
 		this.req = req;
+	}
+	
+	async get_transaksi() {
+		const no = this.data.no ?? "";
+		try {
+			const { rows: [data] } = await pool.query(`
+				SELECT data_belanja FROM riwayat_penjualan_campuran
+				WHERE no_trans = $1`, [no]);
+			if (data) return [{ data: JSON.parse(data.data_belanja) }, 200];
+			return [{ data: [] }, 400];
+		} catch (e) { errorReturn(e); return [{ data: [] }, 500]; }
 	}
 	
 	async cairkan_gaji() {
