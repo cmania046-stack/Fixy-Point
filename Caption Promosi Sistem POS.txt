@@ -1,0 +1,198 @@
+🚀 TOKO MAKIN RAMAI, TAPI CATATAN MAKIN BERANTAKAN? SAATNYA NAIK KELAS! 🚀
+
+Stok dihitung manual 📦, nota tercecer 🧾, laba cuma dikira-kira 🤔, dan setiap tutup toko kepala masih pusing mencocokkan uang kas 💸. Pernah mengalaminya?
+
+Sekarang ada Sistem POS (Point of Sale) berbasis web: kasir, gudang, pembukuan, dan asisten bisnis dalam satu tempat! 🏪✨ Cukup buka lewat browser, termasuk dari HP 📱. Komputer toko sedang dipakai melayani pembeli? Tenang, pemilik tetap bisa mengecek stok dan penjualan dari HP sendiri. 😎
+
+
+📊 DASHBOARD: SATU LAYAR, SELURUH CERITA TOKOMU
+
+Begitu masuk, kamu langsung disambut ringkasan usaha yang jelas. Pilih Hari ini, Minggu ini, atau Bulan ini, lalu lihat:
+
+💰 Pemasukan, keuntungan, dan margin
+🧮 Jumlah transaksi dan rata-rata belanja pembeli
+📦 Jumlah produk terjual dan harga pokok penjualan
+🏦 Saldo kas, nilai persediaan, aset, kewajiban, dan ekuitas
+🏆 5 produk terlaris
+👩‍💼 Kinerja tiap operator
+🗂️ Kontribusi tiap kategori produk
+💸 Pengeluaran usaha per kategori
+
+Semuanya dilengkapi tabel dan grafik 📈. Tidak perlu lagi menebak apakah toko sedang untung atau hanya terlihat sibuk!
+
+
+⚠️ STOK AMAN, PELUANG JUALAN TIDAK KABUR
+
+Pembeli datang, barangnya habis. Sayang sekali, kan? 😢
+Sistem ini membantu kamu bertindak lebih awal:
+
+🔴 Daftar stok habis
+🟡 Daftar stok menipis berdasarkan batas minimum yang kamu tentukan
+⏰ Peringatan produk yang kadaluarsa dalam 30 hari atau sudah lewat
+🔔 Pemeriksaan stok otomatis oleh server secara berkala
+
+Pengelolaan produknya pun lengkap:
+
+➕ Tambah, edit, dan hapus produk
+🖼️ Foto katalog untuk setiap barang
+🔍 Pencarian berdasarkan nama, kategori, barcode, atau ID
+📥 Tambah stok satuan maupun massal
+🔄 Riwayat arus stok: jumlah awal, jumlah akhir, selisih, dan operatornya
+🧹 Hapus produk massal per kategori, per produk, atau khusus yang kosong
+💾 Cadangan data produk dalam format JSON
+
+
+📷 SCAN, KLIK, SELESAI!
+
+Ucapkan selamat tinggal pada mengetik kode satu per satu! 👋
+
+Gunakan kamera HP sebagai pemindai barcode dan QR (pada browser yang mendukung). Mendukung QR Code, EAN-13, EAN-8, Code 128, Code 39, UPC-A, dan UPC-E. 🔎
+
+Produk belum punya barcode? Buat langsung dari sistem, lalu unduh gambarnya. 🏷️ Struk digital juga bisa dilengkapi QR Code transaksi.
+
+
+🎁 STRATEGI PROMO YANG BIKIN PEMBELI BALIK LAGI
+
+Jualan bukan hanya soal melayani, tapi juga membuat pelanggan ingin kembali! 💖
+
+🏷️ Diskon produk dengan syarat minimum pembelian
+📶 Harga bertingkat (Tingkat A dan Tingkat B), beli lebih banyak jadi lebih hemat
+🎟️ Voucher diskon dan cashback dengan kode QR
+⭐ Poin pelanggan untuk pelanggan setia
+🧠 Kalkulator rekomendasi harga supaya promo tetap terukur
+
+Kamu bisa menentukan syarat klaim, syarat pakai, produk yang berlaku, serta masa berlakunya. Promo jadi terencana, bukan asal potong harga! ✂️
+
+
+🧾 KEUANGAN TERCATAT, KEPALA LEBIH TENANG
+
+Inilah bagian yang sering diabaikan banyak usaha kecil: pembukuan. 📚
+Dengan sistem ini tersedia:
+
+📑 Laporan laba rugi per periode
+⚖️ Laporan posisi keuangan
+💵 Riwayat keuangan lengkap
+🏢 Pencatatan aset lain dan kewajiban usaha
+👛 Pencatatan pengambilan pribadi pemilik, terpisah dari biaya usaha
+🧾 Pengaturan persentase pajak dan riwayat pajak terkumpul
+🛒 Pencatatan pengeluaran operasional
+
+Uang usaha dan uang pribadi tidak lagi campur aduk! 🙌
+
+
+🔮 INTIP ARAH PENJUALAN KE DEPAN
+
+Mau bersiap sebelum permintaan naik? Sistem menyediakan prediksi penjualan harian dan bulanan memakai metode regresi linear 📉📈. Perkiraan jumlah terjual, pemasukan, dan keuntungan ditampilkan dalam grafik dan tabel.
+
+Prediksi bukan ramalan pasti ya 😉, tetapi sangat berguna sebagai bahan pertimbangan sebelum menambah stok.
+
+
+👥 TIM, PELANGGAN, DAN MITRA DALAM SATU SISTEM
+
+🔐 Banyak pengguna, masing-masing dengan akunnya sendiri
+🛂 Hak akses per status pengguna, pilih menu mana yang boleh dibuka
+🕒 Pengaturan shift dan karyawan
+💼 Pencatatan dan pengingat gaji karyawan
+🤝 Data supplier dan customer
+🕵️ Riwayat login, aktivitas, penjualan, dan retur
+
+Siapa melakukan apa dan kapan, semuanya punya jejak! 👣
+
+
+✨ BONUS FITUR YANG BIKIN MAKIN MANTAP
+
+📴 Transaksi offline disimpan di perangkat, lalu bisa diunggah ke server
+📤 Ekspor riwayat penjualan ke PDF dan CSV
+🏦 Kelola media pembayaran lengkap dengan gambar QR rekening
+🌐 Halaman khusus produk digital bergaya aplikasi PPOB
+📊 Modul investor dan saham untuk pencatatan modal, dividen, dan profit
+🗄️ Backup dan pemulihan database, per tabel atau sekaligus
+🌙 Tema terang dan gelap
+🧮 Kalkulator bawaan
+
+
+☀️🌙 SEHARI BERSAMA SISTEM INI
+
+🌅 Pagi, sebelum toko ramai. Buka dashboard dan cek barang apa yang habis, menipis, atau mendekati kadaluarsa. Daftar belanja ke supplier jadi lebih jelas, tidak perlu lagi keliling rak sambil menebak-nebak. 📝
+
+🛒 Siang, saat pembeli antre. Barang dicari lewat nama atau barcode, masuk ke keranjang, lalu totalnya dihitung sistem. Diskon dan harga bertingkat sudah disiapkan sejak awal, jadi kasir tidak perlu menghafal semuanya. ⚡
+
+📦 Sore, barang dari supplier datang. Tambahkan stok satu per satu atau sekaligus lewat fitur stok massal. Setiap perubahan tercatat di arus stok, sehingga selisih jumlah lebih mudah ditelusuri. 🔍
+
+🌙 Malam, waktunya tutup toko. Lihat total pemasukan, keuntungan, jumlah transaksi, dan kinerja setiap operator hari itu. Catat pengeluaran yang belum masuk, buat cadangan data, lalu pulang dengan pikiran yang lebih tenang. 😌
+
+💡 Bayangkan berapa banyak waktu yang bisa kamu pakai untuk hal yang lebih penting: melayani pelanggan dengan ramah, mencari peluang produk baru, atau sekadar beristirahat bersama keluarga. ❤️
+
+
+🛠️ TEKNOLOGI DI BALIK LAYAR
+
+Bukan sekadar tampilan! Ini mesin yang bekerja di dalamnya 💪
+
+🎨 Frontend
+• HTML5, CSS3, dan JavaScript murni (tanpa framework berat)
+• Class JavaScript (OOP) untuk memisahkan tiap modul
+• Fetch API dan async/await untuk komunikasi dengan server
+• Chart.js untuk grafik
+• BarcodeDetector API dan getUserMedia untuk scan lewat kamera
+• Service Worker dan Web App Manifest sebagai fondasi aplikasi web yang bisa dipasang
+• localStorage untuk tema, identitas perangkat, dan transaksi offline
+
+⚙️ Backend
+• Node.js dan Express.js sebagai server dan API
+• PostgreSQL sebagai database, dengan database terpisah untuk modul investasi
+• Transaksi database (BEGIN, COMMIT, ROLLBACK) agar proses penting tidak tersimpan setengah jalan
+
+📚 Library pendukung
+📄 pdfmake untuk dokumen PDF
+🏷️ bwip-js untuk barcode
+🔳 qrcode untuk QR Code
+🖼️ sharp dan jpeg-js untuk pengolahan gambar
+📎 multer untuk unggah file
+🕐 Luxon untuk tanggal dan waktu
+🔧 dotenv untuk memisahkan konfigurasi rahasia
+🍪 cookie-parser untuk sesi login
+
+🛡️ Keamanan
+🔑 Kata sandi di-hash dengan PBKDF2-SHA256, 600.000 iterasi
+🧂 Salt acak untuk setiap kata sandi
+🎫 Token sesi disimpan dalam bentuk HMAC-SHA256
+⏱️ Perbandingan hash yang tahan terhadap timing attack
+
+
+🎯 COCOK UNTUK SIAPA?
+
+🛒 Toko kelontong dan sembako
+🏬 Minimarket
+💊 Toko dengan barang berkadaluarsa
+✏️ Toko alat tulis
+🧴 Toko kosmetik
+🔩 Toko bahan bangunan
+📱 Konter pulsa dan produk digital
+
+Pendeknya, usaha apa pun yang menjual barang dan ingin lebih tertata! 💯
+
+
+🌟 KENAPA HARUS SISTEM INI?
+
+✅ Lengkap: penjualan, stok, keuangan, karyawan, hingga promo dalam satu sistem
+✅ Fleksibel: bisa diakses dari HP maupun komputer di jaringan toko
+✅ Data di tanganmu: server dan database bisa dijalankan sendiri
+✅ Informatif: angka penting disajikan dengan tabel dan grafik
+✅ Bisa berkembang: fiturnya modular sehingga lebih mudah disesuaikan dengan kebutuhan usaha
+
+
+📣 SAATNYA KELOLA TOKO DENGAN CARA YANG LEBIH CERDAS!
+
+Jangan tunggu stok selisih, catatan hilang, atau keuntungan bocor tanpa ketahuan. 🚫
+
+Biarkan sistem yang mencatat dan menghitung, sementara kamu fokus melayani pelanggan dan membesarkan usaha. 🌱➡️🌳
+
+Toko rapi, laporan jelas, keputusan lebih percaya diri! 🔥
+
+💬 Tertarik mencoba atau ingin lihat demonya? Hubungi sekarang!
+
+👨‍💻 Pengembang: Dino
+📲 WhatsApp: [nomor kamu]
+📧 Email: [email kamu]
+
+#AplikasiKasir #SistemPOS #UMKMNaikKelas #KasirDigital #ManajemenToko #UsahaKecil #NodeJS #PostgreSQL #JavaScript #KaryaAnakBangsa 🇮🇩

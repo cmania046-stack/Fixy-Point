@@ -1,10 +1,11 @@
 {
-    "kas": -22069330,
+    "kas": -22000330,
     "modal": 1000000,
-    "persediaan": 4384808,
-    "hpp": 2099447,
-    "pendapatan": 4112300,
+    "persediaan": -108441943,
+    "hpp": 2842032,
+    "pendapatan": 5561300,
     "voucher": 0,
     "beban": -638000,
-    "saldo": -1000000
+    "saldo": -1000000,
+    "aset_lain": 1000000
 }

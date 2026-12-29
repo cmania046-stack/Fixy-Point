@@ -1,0 +1,135 @@
+TUTORIAL INSTALASI FIXY POINT (Android + Termux)
+
+
+1. PASANG APLIKASI PENDUKUNG
+
+Pasang Termux (disarankan dari F-Droid), lalu jalankan:
+
+pkg update && pkg upgrade
+pkg install nodejs-lts postgresql
+
+
+2. SIAPKAN FOLDER PROYEK
+
+Susunan folder:
+
+fixy-point/
+├── server.js
+├── .env
+├── MyHTML/     (file halaman .html)
+├── Atributs/   (CSS, JavaScript, manifest, dll)
+└── Pictures/   (ikon dan gambar)
+
+Jika folder ada di penyimpanan HP, pindahkan dulu ke home Termux:
+
+termux-setup-storage
+cp -r ~/storage/downloads/fixy-point ~/
+cd ~/fixy-point
+
+
+3. SIAPKAN POSTGRESQL
+
+Cukup sekali di awal:
+
+initdb $PREFIX/var/lib/postgresql
+
+Nyalakan database:
+
+pg_ctl -D $PREFIX/var/lib/postgresql start
+
+Buat database bawaan yang dipakai saat penyiapan (jika muncul "already exists", lanjutkan saja):
+
+createdb postgres
+
+User dan database aplikasi TIDAK perlu dibuat manual. Server membuatnya otomatis beserta tabelnya saat pertama dijalankan.
+
+
+4. BUAT FILE .env
+
+Buat kunci rahasia dulu:
+
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+
+Lalu buat file:
+
+nano .env
+
+Isi dengan (ganti semua kata sandi):
+
+USER_POSTGRE=fixy_user
+PASSWORD_POSTGRE=ganti_sandi_1
+DATABASE=fixy_db
+
+INVEST_USER=invest_user
+INVEST_PASSWORD=ganti_sandi_2
+DATABASE_KEDUA=invest_db
+
+PIN_PEPPER=tempel_hasil_kunci_rahasia_di_sini
+
+# Opsional, untuk produk digital
+VIP_API_ID=
+VIP_API_KEY=
+
+# Opsional
+PEXELS_API_KEY=
+
+PIN_PEPPER wajib minimal 32 karakter. Simpan baik-baik dan jangan diganti setelah aplikasi dipakai. Jangan bagikan file .env ke siapa pun.
+
+Simpan: Ctrl+O, Enter, Ctrl+X.
+
+
+5. PASANG PAKET NPM
+
+npm init -y
+npm install express pg dotenv cookie-parser multer luxon pdfmake@0.2 bwip-js qrcode jpeg-js
+Jika terkena pembatasan shared storage, coba install dengan:
+npm install --no-bin-links express pg dotenv cookie-parser multer luxon pdfmake@0.2 bwip-js qrcode jpeg-js
+
+Terakhir, pasang sharp versi WebAssembly:
+
+npm install --cpu=wasm32 sharp
+atau
+npm install --no-bin-links --cpu=wasm32 sharp
+
+
+6. JALANKAN SERVER
+
+node server.js
+
+Jika berhasil, muncul tulisan "SERVER BERJALAN DI PORT 3000".
+
+
+7. BUKA APLIKASI
+
+Di HP yang sama: http://localhost:3000
+Di perangkat lain (satu WiFi): http://IP-HP-SERVER:3000
+Alamat IP ditampilkan di layar saat server menyala.
+
+
+8. LOGIN PERTAMA
+
+Username: admin
+Password: admin123
+
+Segera buat akun pertama dengan status "owner" di menu Operasional > Akun.
+
+
+9. PEMAKAIAN SEHARI-HARI
+
+termux-wake-lock
+pg_ctl -D $PREFIX/var/lib/postgresql start
+cd ~/fixy-point
+node server.js
+
+Untuk berhenti: tekan Ctrl+C, lalu:
+
+pg_ctl -D $PREFIX/var/lib/postgresql stop
+
+
+10. JIKA ADA MASALAH
+
+• "PIN PEPPER TIDAK DI SET": cek PIN_PEPPER di file .env
+• "ECONNREFUSED ... 5432": PostgreSQL belum dinyalakan
+• "Cannot find module": pasang paket yang disebut dengan npm install
+• Error pada sharp: ulangi npm install --cpu=wasm32 sharp
+• "EADDRINUSE": server sudah berjalan di sesi Termux lain

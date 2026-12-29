@@ -1,0 +1,117 @@
+TUTORIAL INSTALASI FIXY POINT (Desktop: Windows dan Linux)
+
+
+1. PASANG APLIKASI PENDUKUNG
+
+WINDOWS
+- Node.js versi LTS dari https://nodejs.org
+- PostgreSQL dari https://www.postgresql.org/download/
+  Catat password user "postgres" yang dibuat saat instalasi.
+
+LINUX (Ubuntu/Debian)
+sudo apt update
+sudo apt install nodejs npm postgresql
+
+Cek versi Node.js (minimal 18):
+node -v
+
+
+2. SIAPKAN FOLDER PROYEK
+
+fixy-point/
+├── server.js
+├── .env
+├── MyHTML/     (file halaman .html)
+├── Atributs/   (CSS, JavaScript, manifest, dll)
+└── Pictures/   (ikon dan gambar)
+
+
+3. SIAPKAN POSTGRESQL
+
+Server membutuhkan user PostgreSQL yang namanya SAMA PERSIS dengan nama user komputer (huruf besar dan kecil harus sama).
+
+WINDOWS
+Cek nama user di Command Prompt:
+echo %USERNAME%
+
+Buka "SQL Shell (psql)" dari Start Menu, tekan Enter sampai diminta password, masukkan password "postgres", lalu jalankan:
+
+CREATE ROLE "NamaUserKomputer" SUPERUSER LOGIN PASSWORD 'sandi_superuser';
+
+LINUX
+sudo -u postgres psql -c "CREATE ROLE \"$USER\" SUPERUSER LOGIN PASSWORD 'sandi_superuser';"
+
+User dan database aplikasi TIDAK perlu dibuat manual. Server membuatnya otomatis beserta tabelnya.
+
+
+4. BUAT FILE .env
+
+Masuk ke folder proyek lewat Command Prompt atau Terminal:
+cd lokasi/folder/fixy-point
+
+Buat kunci rahasia:
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+
+Buat file bernama .env (di Windows pastikan bukan .env.txt), isi dengan:
+
+PGPASSWORD=sandi_superuser
+
+USER_POSTGRE=fixy_user
+PASSWORD_POSTGRE=ganti_sandi_1
+DATABASE=fixy_db
+
+INVEST_USER=invest_user
+INVEST_PASSWORD=ganti_sandi_2
+DATABASE_KEDUA=invest_db
+
+PIN_PEPPER=tempel_hasil_kunci_rahasia_di_sini
+
+# Opsional, untuk produk digital
+VIP_API_ID=
+VIP_API_KEY=
+
+# Opsional
+PEXELS_API_KEY=
+
+PGPASSWORD harus sama dengan sandi pada langkah 3.
+PIN_PEPPER wajib minimal 32 karakter dan jangan diganti setelah aplikasi dipakai.
+Jangan bagikan file .env ke siapa pun.
+
+
+5. PASANG PAKET NPM
+
+npm init -y
+npm install express pg dotenv cookie-parser multer luxon pdfmake@0.2 bwip-js qrcode jpeg-js sharp
+
+
+6. JALANKAN SERVER
+
+node server.js
+
+Jika berhasil, muncul tulisan "SERVER BERJALAN DI PORT 3000".
+
+
+7. BUKA APLIKASI
+
+Di komputer server: http://localhost:3000
+Di HP atau komputer lain (satu jaringan): http://IP-KOMPUTER-SERVER:3000
+
+Jika muncul peringatan Windows Firewall, izinkan Node.js pada jaringan Private.
+
+
+8. LOGIN PERTAMA
+
+Username: admin
+Password: admin123
+
+Segera buat akun pertama dengan status "owner" di menu Operasional > Akun.
+
+
+9. JIKA ADA MASALAH
+
+- "password authentication failed": cek PGPASSWORD dan sandi user di langkah 3
+- "role ... does not exist": nama user PostgreSQL tidak sama persis dengan nama user komputer
+- "ECONNREFUSED ... 5432": PostgreSQL belum menyala
+- "PIN PEPPER TIDAK DI SET": cek PIN_PEPPER di file .env
+- "Cannot find module": pasang paket yang disebut dengan npm install
+- "EADDRINUSE": server sudah berjalan di jendela lain

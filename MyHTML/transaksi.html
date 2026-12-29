@@ -4,6 +4,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Transaksi</title>
+	<link rel="icon" type="image/png" href="logo-192.png">
 	<script>
 		let url = location.origin + "/";
 		document.write(`<script src="${url}eruda.js"><\/script>`);
@@ -2049,9 +2050,7 @@ const db = new Database();
 window.onload = async function() {
 	await db.setup();
 	setupFrames();
-	setKir.setup();
-	//login.setup();
-	trx.setup();
+	login.setup();
 };
 
 document.addEventListener("click", (e) => {

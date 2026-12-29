@@ -23,6 +23,7 @@ const listTanggal = [
 const listWaktu = ["H:m:s", "H/m/s", "H.m.s", "H:m", "H/m", "H.m"];
 
 const allowedMethods = [
+	"upload_file",
 	"get_transaksi",
 	"cairkan_gaji",
 	"edit_anggota_shift",
@@ -151,6 +152,7 @@ const crypto = require("crypto");
 const QRCode = require("qrcode");
 const jpeg = require("jpeg-js");
 const cookieParser = require('cookie-parser');
+const ExcelJS = require("exceljs");
 
 const basedir = typeof appGetDataFolder === "function" ? appGetDataFolder() : path.join(__dirname, "Data aplikasi");
 
@@ -225,9 +227,9 @@ class Database {
 		const cekUser = await cl.query("SELECT 1 FROM pg_roles WHERE rolname=$1", [user])
 		if (cekUser.rows.length === 0) {
 			await cl.query(`CREATE USER ${us} WITH PASSWORD ${pw}`);
-			console.log(`User ${user} telah ditambahkan`);
+			console.log(` • User ${user} telah ditambahkan`);
 		} else {
-			console.log(`User ${user} telah ada. Proses dilewati`)
+			console.log(` • User ${user} telah ada. Proses dilewati`)
 		}
 	}
 	
@@ -235,9 +237,9 @@ class Database {
 		const cekDb = await cl.query("SELECT 1 FROM pg_database WHERE datname = $1", [database])
 		if (cekDb.rows.length === 0) {
 			await cl.query(`CREATE DATABASE ${db} OWNER ${us}`);
-			console.log(`Database ${database} telah dibuat`);
+			console.log(` • Database ${database} telah dibuat`);
 		} else {
-			console.log(`Database ${database} sudah ada. Proses dilewati`);
+			console.log(` • Database ${database} sudah ada. Proses dilewati`);
 		}
 	}
 	
@@ -248,8 +250,6 @@ class Database {
 			database: "postgres"
 		});
 		await client.connect();
-		console.log("Server telah terhubung ke PostgreSQL superuser");
-
 		const us = escapeIdentifier(process.env.USER_POSTGRE);
 		const pw = escapeLiteral(process.env.PASSWORD_POSTGRE);
 		const db = escapeIdentifier(process.env.DATABASE);
@@ -257,15 +257,15 @@ class Database {
 		const investDB = escapeIdentifier(process.env.DATABASE_KEDUA);
 		const investUS = escapeIdentifier(process.env.INVEST_USER);
 		const investPW = escapeLiteral(process.env.INVEST_PASSWORD);
-	
+		
+		console.log(garis);
 		await this.createUser(client, process.env.USER_POSTGRE, us, pw);
 		await this.createUser(client, process.env.INVEST_USER, investUS, investPW);
 	
 		await this.createDB(client, process.env.DATABASE, db, us);
 		await this.createDB(client, process.env.DATABASE_KEDUA, investDB, investUS);
-		
+		console.log(garis);
 		await client.end();
-		console.log(`\nInisialisasi database berhasil`);
 	}
 
 	async createTable(cl, name, rows) {
@@ -275,7 +275,6 @@ class Database {
 			created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 			)
 		`);
-		console.log(`Tabel ${name} telah dibuat`);
 	}
 
 	async createIndex(cl, name, table, column) {
@@ -289,7 +288,6 @@ class Database {
 	}
 	
 	async createTablesInvest() {
-		console.log("\n\nMemulai pembuatan tabel invest...\n");
 		const cl = new Client({
 			host: "localhost",
 			user: process.env.INVEST_USER,
@@ -310,13 +308,11 @@ class Database {
 			await cl.query("ROLLBACK");
 			console.error(err.message);
 		} finally {
-			console.log("\nPembuatan tabel berhasil");
 			await cl.end();
 		}
 	}
 
 	async createTables() {
-		console.log("Memulai pembuatan tabel...\n");
 		const cl = new Client({
 			host: "localhost",
 			user: process.env.USER_POSTGRE,
@@ -414,7 +410,6 @@ class Database {
 			await cl.query("ROLLBACK");
 			console.error(err.message);
 		} finally {
-			console.log("\nPembuatan tabel berhasil");
 			await cl.end();
 		}
 	}
@@ -452,7 +447,6 @@ function addLimit(ip) {
 }
 
 function periksaKunci(ip) {
-	console.log(ip);
 	const ada = limit[ip] || null;
 	if (kosong(ada)) return [true, ""];
 	if (ada.kesalahan >= 3) {
@@ -699,6 +693,7 @@ function hitungPotonganTingkat(harga, qty, promo, statusPajak, persenPajak) {
 }
 
 async function catatLog(path, kode) {
+	return;
 	let warna;
 	if ([200,304].includes(kode)) { warna = reset; }
 	else if ([400,401,404,403,405,408,409,410,413,414,415].includes(kode)) { warna = kuning; }
@@ -768,6 +763,8 @@ function periksaToken(token) {
 }
 
 const publik = ["/get_notif_penjualan", "/transaksi", "/post_data/periksa_login_web", "/post_data/periksa_admin", "/make_id_device", "/ketentuan_layanan", "/post_data/periksa_email_web", "/post_data/periksa_jawaban", "/post_data/perbarui_password"];
+const tabelInvest = ["investor", "data_saham", "riwayat_saldo", "persentase", "riwayat_profit"];
+
 app.use((req, res, next) => {
 	if (publik.includes(req.path) ||
 		req.path === "/" ||
@@ -791,8 +788,50 @@ app.get("/transaksi", (req,res) => { res.sendFile(path.join(folderHtml, "transak
 app.get("/customer", (req,res) => { res.sendFile(path.join(folderHtml, "Customer2.html")); });
 app.get("/shift_and_karyawan", (req,res) => { res.sendFile(path.join(folderHtml, "shift & karyawan.html")); });
 app.get("/produk_digital", (req,res) => { res.sendFile(path.join(folderHtml, "produk_digital.html")); });
+
 app.get("/tabel_tabel", (req, res) => {
-	res.json(existedTable);
+	const tabelUtama = existedTable.filter(p => !tabelInvest.includes(p.toLowerCase()));
+	res.json({
+		tabel_utama: tabelUtama,
+		tabel_invest: tabelInvest
+	});
+});
+
+app.get("/export/:tabel", async (req, res) => {
+    const tabel = req.params.tabel;
+
+    try {
+        const client = tabelInvest.includes(tabel) ? poolInvest : pool;
+        const { rows } = await client.query(`SELECT * FROM ${tabel}`);
+
+        const wb = new ExcelJS.Workbook();
+        const ws = wb.addWorksheet(tabel);
+
+        if (rows.length) {
+            ws.columns = Object.keys(rows[0]).map(key => ({
+                header: key,
+                key
+            }));
+
+            ws.addRows(rows);
+        }
+
+        const fileName = tabel + Date.now().toString() + ".xlsx";
+
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="${fileName}"`
+        );
+
+        res.type("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+
+        await wb.xlsx.write(res);
+        res.end();
+
+    } catch (err) {
+        console.error(err);
+        res.status(500).send("Gagal mengekspor " + tabel);
+    }
 });
 
 app.get("/get_last_login", async (req, res) => {
@@ -2059,7 +2098,6 @@ app.get("/ambil_keuangan_lengkap/:periode", async (req,res) => {
 		if (prd !== "semua_periode") {
 			const [start, end] = mapPeriode[prd]();
 			const dataHasil = data.filter(p => parseDate(p.tanggal) >= start && parseDate(p.tanggal) <= end);
-			console.log(dataHasil);
 			return res.json(dataHasil);
 		}
 		res.json(data);
@@ -2277,10 +2315,80 @@ async function bulkInsert(cl, tabel, rows) {
 	await cl.query(sql, params);
 }
 
+async function syncSequence(client, tabel) {
+    const kolom = await client.query(`
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_name = $1
+        AND column_default LIKE 'nextval%'
+    `, [tabel]);
+
+    for (const { column_name } of kolom.rows) {
+        await client.query(`
+            SELECT setval(
+                pg_get_serial_sequence($1, $2),
+                COALESCE(
+                    (SELECT MAX("${column_name}") FROM "${tabel}"),
+                    1
+                ),
+                EXISTS (SELECT 1 FROM "${tabel}")
+            )
+        `, [tabel, column_name]);
+    }
+}
+
 class PostData {
 	constructor(data, req) {
 		this.data = data;
 		this.req = req;
+	}
+	
+	async upload_file() {
+		const file = this.data;
+		try {
+			if (!file.originalname.toLowerCase().endsWith(".xlsx"))
+				return [{ stat: "Gagal", pesan: "Format file tidak didukung" }, 400];
+	
+			const wb = new ExcelJS.Workbook();
+			await wb.xlsx.load(file.buffer);
+	
+			const sheet = wb.worksheets[0];
+			const tabel = sheet.name;
+			const [kolom, ...baris] = sheet
+				.getSheetValues()
+				.filter(Boolean)
+				.map(row => row.slice(1));
+	
+			if (!existedTable.includes(tabel))
+				return [{ stat: "Gagal", pesan: "Nama sheet tidak dikenal" }, 400];
+			if (!kolom.every(k => /^[a-z_]+$/.test(k)))
+				return [{ stat: "Gagal", pesan: "Nama kolom tidak valid" }, 400];
+	
+			const param = kolom.map((_, i) => `$${i + 1}`);
+			const query = `INSERT INTO ${tabel} (${kolom}) VALUES (${param})`;
+	
+			const db = tabelInvest.includes(tabel) ? poolInvest : pool;
+			const client = await db.connect();
+			try {
+				await client.query("BEGIN");
+				await client.query(`DELETE FROM ${tabel}`);
+				for (const row of baris) {
+					const data = kolom.map((_, i) => row[i] === '' ? null : row[i]);
+					await client.query(query, data);
+				}
+				await syncSequence(client, tabel);
+				await client.query("COMMIT");
+			} catch (err) {
+				await client.query("ROLLBACK");
+				throw err;
+			} finally {
+				client.release();
+			}
+	
+			return [{ stat: "Berhasil", pesan: `Data ${tabel} berhasil diperbarui` }, 200];
+		} catch (err) {
+			return errorReturn(err);
+		}
 	}
 	
 	async get_transaksi() {
@@ -2806,8 +2914,10 @@ class PostData {
 			if (kosong(cadangan)) return [{
 				stat: "Gagal",
 				pesan: `Data ${n} kosong`
-			}, 400]; 
-			await bulkInsert(pool, n, data[n]);
+			}, 400];
+			const cl = tabelInvest.includes(n.toLowerCase()) ? poolInvest : pool; 
+			await bulkInsert(cl, n, data[n]);
+			await syncSequence(cl, n);
 			return [{
 				stat: "Berhasil",
 				pesan: `Data ${n.replaceAll("_"," ")} telah dipulihkan`
@@ -2822,7 +2932,8 @@ class PostData {
 			pesan: "Tabel diperlukan untuk melakukan backup"
 		}, 400];
 		try {
-			const { rows: data } = await pool.query(`SELECT * FROM ${n}`);
+			const p = tabelInvest.includes(n.toLowerCase()) ? poolInvest : pool;
+			const { rows: data } = await p.query(`SELECT * FROM ${n}`);
 			const pathFile = path.join(folderBackup, "Database.json");
 			const cadangan = openJson(pathFile, {});
 			cadangan[n] = data;
@@ -2841,28 +2952,47 @@ class PostData {
 			stat: "Gagal",
 			pesan: "Data backup tidak tersedia"
 		}, 400];
+		const dataInvest = {}, dataUtama = {};
+		for (const [key, value] of Object.entries(dataBackup)) {
+			const isInvest = tabelInvest.includes(key.toLowerCase());
+			if (isInvest) { dataInvest[key] = value; }
+			else { dataUtama[key] = value; }
+		}
+		
 		const client = await pool.connect();
+		const clientInvest = await poolInvest.connect();
 		try {
 			await client.query("BEGIN");
-			for (const [key, value] of Object.entries(dataBackup)) {
+			for (const [key, value] of Object.entries(dataUtama)) {
 				await client.query(`DELETE FROM ${key}`);
 				await bulkInsert(client, key, value);
+				await syncSequence(client, key);
+			}
+			await clientInvest.query("BEGIN");
+			for (const [key, value] of Object.entries(dataInvest)) {
+				await clientInvest.query(`DELETE FROM ${key}`);
+				await bulkInsert(clientInvest, key, value);
+				await syncSequence(clientInvest, key);
 			}
 			await client.query("COMMIT");
+			await clientInvest.query("COMMIT");
 			return [{
 				stat: "Berhasil",
-				pesan: "Data berhasil dipulihkan"
+				pesan: "Seluruh data cadangan berhasil dipulihkan"
 			}, 200];
 		} catch (e) {
 			await client.query("ROLLBACK");
-		} finally { client.release(); }
+			await clientInvest.query("ROLLBACK");
+			return errorReturn(e);
+		} finally { client.release(); clientInvest.release(); }
 	}
 	
 	async backup_seluruh_data() {
 		try {
 			let data = {};
 			for (const tabel of existedTable) {
-				const { rows: dt } = await pool.query(`SELECT * FROM ${tabel}`);
+				const p = tabelInvest.includes(tabel.toLowerCase()) ? poolInvest: pool;
+				const { rows: dt } = await p.query(`SELECT * FROM ${tabel}`);
 				data[tabel] = dt;
 			}
 			if (!(kosong(data))) {
@@ -2939,8 +3069,6 @@ class PostData {
 	    const d = this.data;
 	    const keranjang = d.keranjang ?? [];
 	    const kodeVoucher = d.kode_voucher ?? "";
-	    console.log(keranjang);
-	    console.log(kodeVoucher);
 	    try {
 	        const { rows: [stts] } = await pool.query("SELECT status, id_program FROM vouchers_data WHERE kode_voucher = $1", [kodeVoucher]);
 	        
@@ -5417,35 +5545,72 @@ async function cekGajian() {
 	}
 }
 
-setInterval(cekStokProduk, 120000);
-setInterval(cekGajian, 120000);
+const cadang = async () => {
+	const post = new PostData(null, null);
+	await post.backup_seluruh_data();
+}
 
-app.listen(3000, "0.0.0.0", async () => {
+setInterval(cekStokProduk, 120000);
+setInterval(cekGajian, 300000);
+setInterval(cadang, 3600000);
+cadang();
+
+const { columns, rows } = process.stdout;
+const PORT = 3000;
+const garis = c.bold + c.cyan + "═".repeat(columns) + c.reset;
+const ip = getLANIP();
+const url = `http://${ip}:${PORT}`;
+const judul = (t) => `${c.bold}${c.yellow} ${t}${c.reset}`;
+
+app.listen(PORT, "0.0.0.0", async () => {
 	await init.setupDatabase();
 	await init.createTables();
 	await init.createTablesInvest();
-	
-	const garis = c.bold + c.cyan + "═".repeat(45) + c.reset;
-	console.log(`
+console.log(`
 ${garis}
-${c.bold}${c.green}  SERVER BERJALAN DI PORT 3000${c.reset}
-${c.dim}  http://localhost:3000${c.reset}
+${c.bold}${c.green} ✔ SERVER BERHASIL DIJALANKAN${c.reset}
+${c.dim}   Server aktif dan siap menerima request${c.reset}
 ${garis}
-${c.yellow}  Dikembangkan oleh Dino${c.reset}
-${c.dim}  Fullstack & Backend Developer of
-  Python / JavaScript${c.reset}
 
-${c.dim}
-  INFO SERVER:
-	PORT: 3000
-	Pengembang: Dino
-	URL: http://${getLANIP()}:3000
-	IP: ${getLANIP()}${c.reset}
+${judul("● INFO SERVER")}
+   Status    : ${c.green}● Online${c.reset}
+   IP LAN    : ${ip}
+   Port      : ${PORT}
+   URL       : ${c.bold}${c.green}${url}${c.reset}
+   Fallback  : ${c.bold}${c.green}http://localhost:${PORT}${c.reset}
+   Runtime   : Node.js ${process.version}
+   Dimulai   : ${new Date().toLocaleString("id-ID")}
+   Database  : PostgreSQL ${c.green}● Connected${c.reset}
 
-${c.dim}${" ".repeat(30)} © 2026 ${c.reset}
-${c.dim}${" ".repeat(30)}Dino Timika...${c.reset}
+${garis}
+  
+${judul("● CARA AKSES")}
+   1. Sambungkan perangkat ke WiFi yang sama
+   2. Salin URL di atas
+   3. Tempel di browser, lalu buka
+   4. Jika memakai perangkat yang sama dengan
+      server, gunakan fallback URL
+
+${judul("● CATATAN")}
+   • Biarkan terminal tetap terbuka
+   • Tekan CTRL + C untuk menghentikan server
+   • Jika memakai Android + Termux, aktifkan
+     wake-lock dengan 'termux-wake-lock' sebelum
+     menjalankan server
+
+${judul("● PENGEMBANG & TEKNOLOGI")}
+   Developer   : Dino
+   Role        : Fullstack & Backend Developer
+   Stack       : Python • JavaScript
+   Server tech :
+       • Node.js       • Express.js
+       • Luxon         • PDFmake
+       • Bwip-js       • Multer
+       • Sharp         • QRcode
+       • JPEG-js       • Cookie-parser
+
+${c.dim}          © 2026 Dino · Timika${c.reset}
 ${garis}
 `);
 });
-
 //END CODE
