@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Produk digital</title>
+	<script>
+		let url = location.origin + "/";
+		const temaWeb = localStorage.getItem("tema") ?? "terang";
+		const fileTema = temaWeb.toLowerCase() === "gelap" ? "style_gelap.css" : "style_terang.css";
+		document.write(`<link rel="stylesheet" href="${url}${fileTema}">`);
+		document.write(`<link rel="icon" type="image/png" href="${url}logo-192.png">`);
+		document.write(`<script src="${url}eruda.js"><\/script>`);
+	</script>
+	<script>if (window.eruda) eruda.init();</script>
+	
+	<style>
+
+.tengah {
+	border: none;
+	border-radius: 0;
+	padding: 0;
+	margin: 0;
+	background: transparent;
+	gap: 0;
+}
+.atas { border-bottom: none; z-index: 150; }
+
+#saldo {
+	background: var(--kiri-panel);
+	border: none;
+	border-radius: 0 0 30px 30px;
+	padding: 10px;
+	margin: 0;
+	align-items: flex-start;
+	min-height: 150px;
+	gap: 2px;
+}
+
+#isi {
+	margin: 25px;
+	border: 1px solid var(--border);
+	margin-top: -50px;
+	z-index: 100;
+	background: var(--surface);
+	border-radius: 30px;
+	padding: 10px;
+}
+
+.lc {
+	display: flex;
+	align-items: flex-end;
+	padding: 0;	
+}
+
+.lc-content {
+	border-radius: 20px 20px 0 0;
+	width: 100%;
+	max-width: 100%;
+}
+
+.big-container, .profil-container {
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: 0 0 20px 20px;
+	background: transparent;
+}
+
+#isi button.container {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	background: transparent;
+	border: none;
+	color: var(--text);
+	font-weight: 500;
+	text-align: center;
+	overflow: hidden;
+}
+
+#isi button.container img {
+	width: 50px;
+	height: 50px;
+	padding: 10px;
+	border-radius: 10px;
+	background: var(--border);
+}
+
+#isi .invisible-btn {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	grid-column: 1 / -1;
+}
+
+#isi .invisible-btn img {
+	width: 25px;
+	height: 25px;
+}
+
+.judul-opsi {
+	margin-left: 0;
+	flex: 1 1 0;
+	width: auto;
+	minWidth: 0;
+}
+
+@media (min-width: 600px) {
+	.lc {
+		align-items: center;
+		padding: 16px;
+	}
+
+	.lc-content {
+		width: auto;
+		max-width: 90%;
+		border-radius: var(--radius-lg);
+	}
+	
+	#isi {
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-start;
+		margin-top: 20px;
+		border-radius: var(--radius);
+		gap: 2px;
+	}
+
+	#isi button.container {
+		flex-direction: row;
+		justify-content: flex-start;
+		text-align: left;
+		margin: 0;
+		padding: 2px 8px;
+		min-height: 0;
+	}
+
+	#isi button.container img {
+		background: transparent;
+	}
+	
+	#saldo {
+		min-height: 0;
+		border-radius: var(--radius);
+	}
+}
+
+	</style>
+	
+</head>
+
+<body>
+	<div class="load-container" style="display: none;">
+		<div class="laptop"></div>
+		<p class="proses" id="proses">Processing...</p>
+		<button class="btn" onclick="hidePopupLoading()">Batal</button>
+	</div>
+	
+	<div class="atas">
+		<h3 class="judul-opsi" id="judul-opsi"></h3>
+		<img class="icon" id="profil" alt="">
+	</div>
+	<div class="big-container">
+		<div class="profil-container">
+			<div class="container" id="saldo"></div>
+			<div class="kisi" id="isi" style="grid-template-columns: repeat(4, 1fr)"></div>
+		</div>
+		<fieldset class="field" style="margin: 10px;">
+			<legend id="legend">Data produk</legend>
+			<label id="info" class="biasa">Klik produk diatas untuk melihat detailnya dibawah!</label>
+			<div class="container" id="frame-produk"></div>
+		</fieldset>		
+	</div>
+	<div class="bawah" id="nav"></div>
+
+	<div class="lc hidden">
+		<div class="lc-content"></div>
+	</div>
+
+	<div id="customModal" class="custom-modal hidden">
+		<div class="custom-modal-content">
+			<h3 id="modalTitle">Judul</h3>
+			<p id="modalMessage">Pesan</p>
+			<input id="modalInput" placeholder="Masukkan sesuatu..." class="hidden">
+			<div class="modal-actions">
+				<button id="modalBtnOK" class="btn">OK</button>
+				<button id="modalBtnCancel" class="btn btn-cancel">Batal</button>
+			</div>
+		</div>
+	</div>
+
+<script src="helper_function.js"></script>
+<script>
+const rootStyle = getComputedStyle(document.documentElement);
+const primary = rootStyle.getPropertyValue("--primary").trim();
+const primarySoft = rootStyle.getPropertyValue("--primary-soft").trim();
+const kiriBg = rootStyle.getPropertyValue("--kiri-bg").trim();
+
+const judulAtas = document.getElementById("judul-opsi");
+const berhasil = "✅ Berhasil";
+const gagal = "❌ Gagal";
+const error = "⛔ Error";
+const confirm = "❓Konfirmasi";
+const pesanGagal = "Terjadi kesalahan saat mengunggah data.";
+let formatUang = ["Rp", "kiri", ".", ",", "2"];
+const increase = 500;
+
+function polos(div) {
+	div.style.padding = "0";
+	div.style.margin = "0";
+	div.style.border = "none";
+	div.style.background = "transparent";
+	return div;
+}
+
+function tabelGulir(parent, tabel) {
+	const el = polos(parent);
+	el.style.display = "block";
+	el.style.width = "100%";
+	el.style.overflowX = "auto";
+	tabel.style.whiteSpace = "nowrap";
+	el.appendChild(tabel);
+	return tabel;
+}
+
+function headerMaker(parent, header) {
+	let head = "<tr>";
+	for (const item of header) head += `<th>${capitalize(item.replaceAll("_"," "))}</th>`;
+	head += "</tr>";
+	const tabel = makeTable(head);
+	tabelGulir(parent, tabel);
+	return tabel;
+}
+
+function tombolGambar(parent, teks, gambar, aksi, kelas = "container btn") {
+	const btn = document.createElement("button");
+	btn.className = kelas;
+	btn.innerHTML = html`<img src="${url + gambar}" alt="">${teks}`;
+	btn.onclick = aksi;
+	parent.appendChild(btn);
+}
+
+function stts(status) {
+	return [
+		status.toLowerCase() === "available" ? "Tersedia" : "Habis",
+		status.toLowerCase() !== "available" ? "#F00004" : "#1E7F00"
+	]
+}
+
+function inPrice(price) { return formatMataUang(safeFloat(price) + increase); }
+
+class ProdukDigital {
+	constructor() {
+		this.dataFilter = null;
+		this.mapNope = {
+		  "0811": "TELKOMSEL",
+		  "0812": "TELKOMSEL",
+		  "0813": "TELKOMSEL",
+		  "0821": "TELKOMSEL",
+		  "0822": "TELKOMSEL",
+		  "0823": "BY.U",
+		  "0851": "TELKOMSEL",
+		  "0852": "TELKOMSEL",
+		  "0853": "TELKOMSEL",
+		  "0814": "INDOSAT",
+		  "0815": "INDOSAT",
+		  "0816": "INDOSAT",
+		  "0855": "INDOSAT",
+		  "0856": "INDOSAT",
+		  "0857": "INDOSAT",
+		  "0858": "INDOSAT",
+		  "0895": "TRI",
+		  "0896": "TRI",
+		  "0897": "TRI",
+		  "0898": "TRI",
+		  "0899": "TRI",
+		  "0817": "XL",
+		  "0818": "XL",
+		  "0819": "XL",
+		  "0859": "XL",
+		  "0877": "XL",
+		  "0878": "XL",
+		  "0831": "AXIS",
+		  "0832": "AXIS",
+		  "0833": "AXIS",
+		  "0838": "AXIS",
+		  "0881": "SMARTFREN",
+		  "0882": "SMARTFREN",
+		  "0883": "SMARTFREN",
+		  "0884": "SMARTFREN",
+		  "0885": "SMARTFREN",
+		  "0886": "SMARTFREN",
+		  "0887": "SMARTFREN",
+		  "0888": "SMARTFREN",
+		  "0889": "SMARTFREN"
+		}
+		this.mapKey = {
+			nama: "name", kode: "code", harga: "price"
+		}
+	}
+
+	async setup() {
+		resetJudul("Produk digital");
+		hideWindow();
+		this.mapGambar = {
+			"pulsa-reguler": "pulsa.png",
+			"paket-internet": "paket_data.png",
+			"voucher-game": "games.png",
+			"token-pln": "token_listrik.png",
+			"saldo-emoney": "e_money.png",
+			"paket-telepon": "paket_telepon.png",
+			"streaming-tv": "netflix.png",
+			"pulsa-transfer": "pulsa_transfer.png",
+			"not-filtered": "no-filter.png",
+			"pulsa-internasional": "international.png",
+			
+			"voucher digital": "voucher_digital.png",
+			bpjs: "bpjs.png",
+			pdam: "pdam.png",
+			internet: "internet.png",
+			"paket-lainnya": "elektronik.png",
+			"transfer bank": "transfer_bank.png"
+		}
+		showPopupLoading("Menyiapkan data...");
+		this.dataUtama = await getDt("get_digital_product") ?? {};
+		this.pecahData();
+		this.prepareFrames();
+		hidePopupLoading();
+		this.tampilkanUtama()
+	}
+	
+	showResultTrx(dataHasil, sukses) {
+		if (Object.keys(dataHasil).length) {
+			const j = pembuatJendela();
+			const p = pembuatField(j, sukses ? "Pesanan berhasil" : "Pesanan gagal");
+			const parent = makeParent("container");
+			parent.style.display = "grid";
+			parent.style.gridTemplateColumns = "repeat(3,1fr)";
+			p.appendChild(parent);
+						
+			for (const [key, value] of Object.entries(dataHasil)) {
+				let val = String(value);
+				if (["balance", "price"].includes(key.toLowerCase())) {
+					val = formatMataUang(value);
+				}
+				for (const i of [
+					makeLabel(capitalize(key), "teks"),
+					makeLabel(":", "teks"),
+					makeLabel(val, "teks")
+				]) parent.appendChild(i);
+			}
+		}
+	}
+	
+	
+	makeElement(parent, judul, inp, state=false) {
+		const [placeholder, tipe] = inp;
+		makeLabel(judul, "teks", parent);
+		const item = makeEntry(placeholder, tipe, parent);
+		item.readOnly = state;
+		return item;
+	}
+	
+	kumpulkanKategorimedsos(kategori) {
+		const data = this.media
+			.filter(p => p.category.toLowerCase() === kategori.toLowerCase())
+			.map(p => p.name);
+		this.comboLayanan.querySelectorAll("option").forEach((item, i) => {
+			if (i > 0) item.remove();
+		});
+		
+		for (const item of data) {
+			const op = document.createElement("option");
+			op.value = item;
+			op.textContent = item;
+			this.comboLayanan.appendChild(op);
+		}
+		this.kalkulasiSosial();
+	}
+	
+	async socialMedia() {
+		const ketentuan = await getDt("ketentuan_layanan");
+		if (!ketentuan) return;
+		this.hargaDasar = 0;
+		const perhatian = ketentuan[0];
+		const petunjuk = ketentuan[1];
+		
+		this.legend.textContent = "Media sosial";
+		this.utama.innerHTML = "";
+		let teksWarning = "";
+		for (const item of perhatian) teksWarning += item + "\n";
+		this.infoLabel.textContent = teksWarning;
+		
+		const field = makeParent("container", this.utama);
+		const kategori = [...new Set(this.media.map(p => p.category))];
+		makeLabel("Pilih kategori", "teks", field);
+		const comboKategori = pembuatCombo(field, "- Pilih satu -", kategori);
+		makeLabel("Layanan", "teks", field);
+		this.comboLayanan = pembuatCombo(field, "- Pilih satu -", []);
+		
+		makeLabel("Deskripsi", "teks", field);
+		this.desk = document.createElement("textarea");
+		this.desk.rows = 10;
+		this.desk.className = "entry";
+		this.desk.readOnly = true;
+		field.appendChild(this.desk);
+		
+		this.harga = this.makeElement(field, "Harga/1000", ["Harga produk", "text"], true);
+		this.min = this.makeElement(field, "Minimal order", ["Minimal order", "number"], true);
+		this.max = this.makeElement(field, "Maksimal order", ["Maksimal order", "text"], true);
+		this.dataTujuan = this.makeElement(field, "Data tujuan", ["Data tujuan", "text"]);
+		this.jumlah = this.makeElement(field, "Jumlah pembelian", ["Jumlah pembelian", "number"]);
+		this.total = this.makeElement(field, "Total harga", ["Total pembelian", "text"], true);
+		this.pin = this.makeElement(field, "PIN keamanan", ["PIN keamanan", "number"]);
+		
+		const pBtn = makeParent("container-horizontal", field); polos(pBtn);
+		pBtn.style.justifyContent = "flex-end";
+		
+		pembuatButton(pBtn, [
+			["btn btn-cancel", "Reset", () => this.socialMedia()],
+			["btn", "Pesan", () => this.pesanMedsos()]
+		]);
+		
+		const direct = makeParent("container", this.utama);
+		makeLabel(petunjuk[0], "jdl", direct);
+		let ul = null;
+		for (const ill of petunjuk.slice(1,petunjuk.length - 1)) {
+			const i = ill.trim();
+			if (i.endsWith(":")) {
+				makeLabel(i, "teks", direct);
+				ul = document.createElement("ul");
+				ul.style.paddingLeft = "20px";
+				direct.appendChild(ul);
+			} else {
+				if (ul && i.length) {
+					const li = document.createElement("li");
+					li.textContent = i;
+					ul.appendChild(li);
+				}
+			}
+		}
+		comboKategori.onchange = () => this.kumpulkanKategorimedsos(comboKategori.value);
+		this.comboLayanan.onchange = () => this.kalkulasiSosial();
+		this.jumlah.oninput = () => this.hitungTotal();
+	}
+	
+	async pesanMedsos() {
+		const nama = this.comboLayanan.value;
+		const code = this.media.find(p => p.name.toLowerCase() === nama.toLowerCase())?.id;
+		const jumlah = safeInt(this.jumlah.value.trim());
+		const data = this.dataTujuan.value.trim();
+		const pin = this.pin.value.trim();
+		if (!code || jumlah <= 0 || !data.length || !pin.length) {
+			await modalShow(gagal, "Data wajib lengkap");
+			return;
+		}
+		const dataKirim = {
+			service: code,
+			data: data,
+			quantity: jumlah,
+			pin: pin,
+			endpoint: "social-media"
+		}
+		if (await modalShow(confirm, `Anda akan melakukan pembelian produk ${nama} kepada ${data}. Lanjutkan?`, false)) {
+			const hasil = await postData("beli_produk", dataKirim);
+			if (hasil) {
+				await modalShow(hasil.result ? berhasil : gagal, hasil.message);
+				const dataHasil = hasil.data ?? {};
+				this.showResultTrx(dataHasil, hasil.result);
+			}
+		}
+	}
+	
+	hitungTotal() {
+		const j = safeInt(this.jumlah.value.trim());
+		const total = j * this.hargaDasar / 1000;
+		this.total.value = formatMataUang(Math.round(total));
+	}
+	
+	kalkulasiSosial() {
+		const val = this.comboLayanan.value;
+		const data = this.media.find(p => p.name.toLowerCase() === val.toLowerCase());
+		this.hargaDasar = data ? safeFloat(data.price.basic) : 0;
+		if (!data) {
+			for (const el of [this.desk, this.harga, this.min, this.max, this.total]) el.value = "";
+			return;
+		}
+		this.desk.value = data.note;
+		this.harga.value = formatMataUang(data.price.basic);
+		this.min.value = data.min;
+		this.max.value = formatMataUang(data.max).replace("Rp", "");
+		this.hitungTotal();
+	}
+		
+	filterProduk(item) {
+		const i = item.toLowerCase();
+		this.dataFilter = this.dataProduk.filter(p => p.type.toLowerCase() === i).sort((a,b) => a.price.basic - b.price.basic);
+		if (["pulsa-reguler", "pulsa-transfer"].includes(i)) {
+			this.kelolaPulsa(item);
+		} else if (item.toLowerCase() === "pulsa-internasional") {
+			this.pulsaInternasional();
+		} else if (["paket-internet", "paket-telepon"].includes(i)) {
+			this.kelolaPaket(item);
+		} else if (item.toLowerCase() === "token-pln") {
+			this.kelolaTokenListrik();
+		} else if (item.toLowerCase() === "saldo-emoney") {
+			this.firstShow("brand", "nomor tujuan", "Masukkan nomor E-wallet tujuan...", "number", 2, "saldo e-money");
+		} else if (item.toLowerCase() === "streaming-tv") {
+			this.firstShow("brand", "nomor serial/id", "Masukkan nomor tujuan...", "text", 1, "streaming & tv");
+		} else if (item.toLowerCase() === "paket-lainnya") {
+			this.firstShow("brand", "nomor tujuan", "Masukkan nomor tujuan...", "text", 1, "paket lainnya");
+		}
+	}
+	
+	async tunjukkanData(combo,nomor,separator,tambahan,keys,tabel) {
+		if (!nomor.length || !combo || combo.toLowerCase() === "- pilih brand -") {
+			await modalShow(gagal, "Nomor atau brand tidak valid");
+			return;
+		}
+		const filter = this.dataFilter.filter(pr => pr[separator].toLowerCase() === combo.toLowerCase());
+		tabel.tBodies[0].innerHTML = "";
+		filter.forEach((item, i) => {
+			let [s,c] = stts(item.status);
+			let teks = html`<td style="color: ${c};">${i+1}</td>`;
+			for (const j of keys.slice(1, keys.length)) {
+				let val = j === "harga" ? inPrice(item[this.mapKey[j] ?? j].basic) : String(item[this.mapKey[j] ?? j]);
+				if (j === "status") val = s;
+				teks += html`<td style="color: ${c};">${val}</td>`;
+			}
+			const tr = document.createElement("tr");
+			tr.innerHTML = teks;
+			tabel.appendChild(tr);
+			tr.onclick = () => this.konfirmasiPesanan(
+				nomor,
+				item.code,
+				item.name,
+				item.status,
+				item.price.basic,
+				item.note,
+				tambahan
+			);
+		});
+	}
+	
+	firstShow(aspek, key, placeholder, tipe, val, judul) {
+		this.utama.innerHTML = "";
+		this.legend.textContent = capitalize(judul.replaceAll("-"," "));
+		this.infoLabel.textContent = "Perhatikan nomor id atau nomor tujuan. Harap masukkan nomor yang benar!";
+		
+		makeLabel(capitalize(key), "teks", this.utama);
+		const fr = makeParent("container-horizontal", this.utama); polos(fr);
+		const num = entryMaker(placeholder, tipe, "Pictures/edit.png", fr);
+		const evil = [...new Set(this.dataFilter.map(p => p[aspek]))];
+		const combo = pembuatCombo(fr, "- Pilih satu -", evil);
+		const prt = makeParent("container", this.utama);
+		const keys = ["no", "nama", "brand", "kode", "harga", "status"];
+		const tabel = headerMaker(prt, keys);		
+		combo.onchange = () => this.tunjukkanData(
+			combo.value,
+			num.value.trim(),
+			aspek,
+			combo.value,
+			keys,
+			tabel
+		);
+		num.focus();
+	}
+	
+	//bagian token listtik//
+	kelolaTokenListrik() {
+		this.legend.textContent = "Token listrik";
+		this.infoLabel.textContent = `Masukkan nomor meter terlebih dahulu lalu klik item produk untuk lanjut ke checkout transaksi`;
+		this.utama.innerHTML = "";
+		
+		makeLabel("Nomor meter", "teks", this.utama);
+		const n = entryMaker("Masukkan nomor meter...", "number", "Pictures/edit.png", this.utama);
+		n.focus();
+		const fr = makeParent("container", this.utama);
+		const keys = ["no", "nama", "brand", "kode", "harga", "status"];
+		const tabel = headerMaker(fr, keys);
+		
+		this.dataFilter.forEach((item, i) => {
+			let [s,c] = stts(item.status);
+			let teks = html`<td style="color: ${c};">${i+1}</td>`;
+			for (const j of keys.slice(1, keys.length)) {
+				let val = j === "harga" ? inPrice(item[this.mapKey[j] ?? j].basic) : String(item[this.mapKey[j] ?? j]);
+				if (j === "status") val = s;
+				teks += html`<td style="color: ${c};">${val}</td>`;
+			}
+			const tr = document.createElement("tr");
+			tr.innerHTML = teks;
+			tabel.appendChild(tr);
+			tr.onclick = () => this.konfirmasiPesanan(
+				n.value.trim(),
+				item.code,
+				item.name,
+				item.status,
+				item.price.basic,
+				item.note,
+				"PLN"
+			);
+		});
+	}
+	//akhir bagian token listrik//
+	
+	//bagian paket//	
+	kelolaPaket(tipe) {
+		this.utama.innerHTML = "";
+		this.legend.textContent = capitalize(tipe.replaceAll("-"," "));
+		this.infoLabel.textContent = "Paket internet Telkomsel rata-rata mendapatkan kuota tergantung zona.\n\nPaket internet Indosat jika gagal 2x harap UNREG paket sebelumnya / hubungi admin.";
+		
+		makeLabel("Nomor telepon", "teks", this.utama);
+		const fr = makeParent("container-horizontal", this.utama); polos(fr);
+		const nomor = entryMaker("Masukkan nomor telepon...", "number", "Pictures/edit.png", fr);
+		const brand = [...new Set(this.dataFilter.map(p => p.brand))];
+		const combo = pembuatCombo(fr, "- Pilih brand -", brand);
+		const pr = makeParent("container", this.utama); polos(pr);
+		const keys = ["no", "nama", "kode", "harga", "status"];
+		const tabel = headerMaker(pr, keys);
+		combo.onchange = () => this.tunjukkanData(
+			combo.value,
+			nomor.value.trim(),
+			"brand",
+			this.mapNope[nomor.value.trim().slice(0,4)] ?? combo.value,
+			keys,
+			tabel
+		);
+		nomor.focus()
+	}
+	//akhir bagian paket//
+	
+	//bagian pulsa internasional//
+	pulsaInternasional() {
+		this.utama.innerHTML = "";
+		this.legend.textContent = "Pulsa internasional";
+		this.infoLabel.textContent = "Beli pulsa lintas negara!";
+		const fr1 = makeParent("container-horizontal", this.utama); polos(fr1);
+		const n = entryMaker("Masukkan nomor telepon...", "number", "Pictures/edit.png", fr1);
+		const brand = [...new Set(this.dataFilter.map(p => p.brand))];
+		const combo = pembuatCombo(fr1, "- Pilih brand -", brand);
+		const pr = makeParent("container", this.utama); polos(pr);
+		const keys = ["no", "nama", "kode", "harga", "status"];
+		const tabel = headerMaker(pr, keys);
+		combo.onchange = () => this.tunjukkanData(
+			combo.value,
+			n.value.trim(),
+			"brand",
+			combo.value,
+			keys,
+			tabel
+		);
+		n.focus();
+	}
+	//akhir bagian pulsa internasional//
+	
+	//bagian pulsa//
+	async pesanPulsa(nomor, kode, nama) {		
+		if (await modalShow(confirm, `Anda akan membeli produk ${nama} - <${kode}> ke nomor ${nomor}. Selesaikan pembelian?`, false)) {
+			setTimeout(async () => {
+				const pin = await modalShow("PIN", "Masukkan PIN...", true);
+				if (!pin) return;
+				const dataPesanan = {
+					pin: pin,
+					service: kode,
+					data_no: nomor,
+					endpoint: "prepaid"
+				}
+				const hasil = await postData("beli_produk", dataPesanan);
+				if (hasil) {
+					await modalShow(hasil.result ? berhasil : gagal, hasil.message);
+					const dataHasil = hasil.data ?? {};
+					this.showResultTrx(dataHasil, hasil.result);
+				}
+			},0);
+		}
+	}
+
+	async konfirmasiPesanan(nomor, kode, nama, status, harga, catatan, tambahan) {
+		if (status.toLowerCase() !== "available") {
+			await modalShow(gagal, "Stok produk yang Anda pilih sedang tidak tersedia");
+			return;
+		}
+		if (!nomor.length) {
+			await modalShow(gagal, "Silahkan masukkan nomor terlebih dahulu");
+			return;
+		}
+		const total = safeFloat(harga) + increase;
+		const p = pembuatJendela();
+		const field = pembuatField(p, "Konfirmasi pesanan");
+		makeLabel("Nomor tujuan", "teks", field);
+		const prt = makeParent("container-horizontal", field); polos(prt);
+		makeLabel(`${nomor} - ${tambahan}`, "teks", prt);
+		
+		const field2 = pembuatField(field, "Informasi pesanan");
+		field2.style.background = "var(--surface)";
+		for (const [k,v] of [
+			[`Nama produk: ${nama}`, "teks"],
+			[`Kode produk: ${kode}`, "biasa"],
+			[`Harga: ${formatMataUang(total)}`, "teks"],
+			[`Status produk: ${status.toLowerCase() !== "available" ? "Habis" : "Tersedia"}`, "biasa"],
+			[`Catatan: ${catatan}`, "biasa"]
+		]) makeLabel(k, v, field2);
+		const isEnough = this.dataProfil.balance >= total;
+		if (!isEnough) {
+			makeLabel("Saldo Anda tidak cukup untuk membeli produk ini", "biasa", field).style.color = "red";
+		}
+		makeButton("btn", "Pesan", () => this.pesanPulsa(nomor, kode, nama), null, field);
+	}
+	
+	kelolaPulsa(tipe) {
+		const t = capitalize(tipe.replaceAll("-"," "));
+		this.legend.textContent = capitalize(t);
+		this.infoLabel.textContent = `Pilih produk ${t} dibawah. Harap masukkan nomor tujuan dengan benar!`;
+		this.utama.innerHTML = "";
+		makeLabel("Nomor tujuan", "teks", this.utama);
+		const pr = makeParent("container-horizontal", this.utama); polos(pr);
+		const nomor = entryMaker("Masukkan nomor telepon...", "number", "Pictures/edit.png", pr);
+		const alas = makeParent("container", this.utama);
+		const keys = ["no", "nama", "brand", "kode", "harga", "status"];
+		const tabel = headerMaker(alas, keys);
+		makeButton("btn", "Lanjut", () => this.tunjukkanData(
+			this.mapNope[nomor.value.trim().slice(0,4)],
+			nomor.value.trim(),
+			"brand",
+			this.mapNope[nomor.value.trim().slice(0,4)],
+			keys,
+			tabel
+		), null, pr);
+		nomor.focus();		
+	}
+	//akhir bagian pulsa//
+	
+	tampilkanUtama() {
+		this.content.innerHTML = "";
+		this.content.classList.remove("mode-list");
+		this.tandaiNav(0);
+		const kategori = [...new Set(this.dataProduk.map(p => p.type))];
+		for (const item of kategori) {
+			const k = item.toLowerCase();
+			if (k === "not-filtered" || k === "voucher-game") continue;
+			const teks = k === "saldo-emoney" ? "Saldo E-Money" : capitalize(item.replaceAll("-", " "));
+			tombolGambar(this.content, teks, `Pictures/${this.mapGambar[k]}`, () => this.filterProduk(item));
+		}
+		tombolGambar(this.content, "Game & streaming", "Pictures/game.png", () => this.gameStreaming());
+		tombolGambar(this.content, "Social media", "Pictures/tiktok.png", () => this.socialMedia());
+	}
+	
+	tandaiNav(index) {
+		[...this.nav.children].forEach((btn, i) => btn.classList.toggle("aktif", i === index));
+	}
+	
+	gameStreaming() {
+		window.location.href = "https://vip-reseller.co.id/order/game";
+	}
+	
+	makeBt(parent) {
+		const bt = makeButton("container btns", "", null);
+		parent.classList.add("daftar-produk");
+		parent.appendChild(bt);
+		return bt;
+	}
+	
+	makePr(parent, rep=2) {
+		const p = makeParent("container");
+		p.style.display = "grid";
+		p.style.gridTemplateColumns = `repeat(${rep}, 1fr)`;
+		parent.appendChild(p);
+		return p;
+	}
+	
+	ubahPin() {
+		setTimeout(async () => {
+			const j = pembuatJendela();
+			const p = pembuatField(j, "ubah pin");
+			const info = pembuatEntry(p, [
+				["pin baru", "Masukkan PIN baru...", "password"],
+				["konfirmasi PIN", "Konfirmasi PIN...", "password"] 
+			]);
+			p.appendChild(makeButton("btn", "Simpan", async () => {
+				const n = info["pin baru"].value.trim();
+				const k = info["konfirmasi PIN"].value.trim();
+				if (!n || n !== k) {
+					await modalShow(gagal, "PIN wajib diisi dan harus sama dengan konfirmasi");
+					return;
+				}
+				if (await modalShow(confirm, "Ganti PIN sekarang?", false)) {
+					const ubah = await postDataKedua("perbarui_pin", {pin: n});
+					await message(ubah);
+					this.setup();
+				}
+			}));
+		}, 0);
+	}
+	
+	async pengaturanPIN() {
+		const j = pembuatJendela();
+		const p = pembuatField(j, "konfirmasi pengguna");
+		const info = pembuatEntry(p, [
+			["username", "Masukkan username Anda...", "text"],
+			["password", "Masukkan password...", "password"]
+		]);
+		p.appendChild(makeButton("btn", "Lanjut", async () => {
+			const u = info.username.value.trim();
+			const p = info.password.value.trim();
+			if (!u.length || !p.length) {
+				await modalShow(gagal, "Username atau password wajib diisi");
+				return;
+			}
+			const cek = await postDataKedua("periksa_info", { username: u, password: p });
+			if (!cek?.stat || String(cek.stat).toLowerCase() === "gagal") {
+				await modalShow(gagal, "Password atau username salah");
+				return;
+			}
+			this.ubahPin();			
+		}));
+	}
+	
+	pengaturan() {
+		this.content.innerHTML = "";
+		this.content.classList.add("mode-list");
+		this.tandaiNav(2);
+		tombolGambar(this.content, "Pengaturan PIN", "Pictures/password.png", () => this.pengaturanPIN(), "invisible-btn");
+	}
+	
+	prepareFrames() {
+		const saldoFr = document.getElementById("saldo");
+		this.content = document.getElementById("isi");
+		this.nav = document.getElementById("nav");
+		this.nav.innerHTML = "";
+		saldoFr.innerHTML = "";
+		this.content.innerHTML = "";
+		
+		const fr = makeParent("container-horizontal", saldoFr);
+		fr.style.background = "transparent";
+		fr.style.border = "none";
+		
+		this.saldo = makeButton("btn", formatMataUang(this.dataProfil.balance ?? 0), null, "Pictures/new_saldo.png", fr);
+		makeButton("btn", "", () => this.getAllData(), "Pictures/new_refresh.png", fr);
+		
+		pembuatButtonGambar(this.nav, [
+			["btn", "Beranda", () => this.tampilkanUtama(), "Pictures/home(1).png"],
+			["btn", "Riwayat", () => {}, "Pictures/file.png"],
+			["btn", "Pengaturan", () => this.pengaturan(), "Pictures/setting(1).png"]
+		]);
+		
+		[...this.nav.children].forEach(c => {
+			c.style.background = "transparent";
+			c.style.border = "none";
+			c.style.whiteSpace = "pre-line";
+			c.style.lineHeight = "1.3";
+		});
+		
+		this.saldo.style.flex = "1 1 0";
+		this.saldo.style.width = "auto";
+		this.saldo.style.minWidth = "0";
+		this.saldo.style.fontSize = "1.5rem";
+		[...fr.children].forEach(c => {
+			c.style.justifyContent = "flex-start";
+			c.style.border = "none";
+			c.style.gap = "10px";
+			c.style.background = "transparent";
+		});
+		const uang = this.saldo.querySelector("img");
+		
+		this.infoLabel = document.getElementById("info");
+		this.legend = document.getElementById("legend");
+		this.utama = document.getElementById("frame-produk");
+		polos(this.utama);
+		
+		const profil = document.getElementById("profil");
+		profil.src = "Pictures/username.png";
+		profil.onclick = () => {
+			const parent = makeParent("dropdown-overlay");
+			parent.style.top = "10px";
+			parent.style.right = "10px";
+			parent.style.display = "flex";
+			parent.style.flexDirection = "column";
+			parent.style.padding = "20px";
+			const prt = pembuatField(parent, "Profil");
+			const img = document.createElement("img");
+			img.src = "Pictures/burung-hantu.png";
+			img.style.border = "2px solid var(--primary)";
+			img.style.borderRadius = "50%";
+			img.style.width = "70px";
+			img.style.height = "70px";
+			prt.appendChild(img);
+			const d = this.dataProfil;
+			const ff = makeParent("container", prt);
+			const tabel = headerMaker(ff, ["Aspek", "Value"]);
+			for (const [k,v] of [
+				["Nama pengguna", "username"],
+				["Level pengguna", "level"],
+				["Saldo", "balance"],
+				["Poin", "point"],
+				["Daftar pada", "registered"]
+			]) {
+				const val = k === "Saldo" ? formatMataUang(d[v]) : d[v];
+				const tr = document.createElement("tr");
+				tr.innerHTML = html`
+					<td>${k}</td>
+					<td>${val}</td>
+				`;
+				tabel.appendChild(tr);
+			}
+			pembuatButtonGambar(prt, [
+				["invisible-btn", "Kunjungi VIP-Reseller", () => { window.location.href = "https://vip-reseller.co.id/"; }, "Pictures/link.png"],
+				["invisible-btn", "Kembali", () => { window.location.href = url; }, "Pictures/kembali.png"]
+			]);
+			document.body.appendChild(parent);
+			tabel.querySelector("tr").remove();
+		}
+	}
+	
+	pecahData() {
+		this.dataProfil = {};
+		this.dataProduk = [];
+		this.media = [];
+		this.games = [];
+		
+		const d = this.dataUtama;
+		if (Object.keys(this.dataUtama).length) {
+			this.dataProfil = JSON.parse(d.profile) ?? {};
+			this.dataProduk = JSON.parse(d.prepaid) ?? [];
+			this.media = JSON.parse(d["social_media"]) ?? [];
+			this.games = JSON.parse(d["game_feature"]) ?? [];
+		}
+	}
+	
+	async getAllData() {
+		if (await modalShow(confirm, "Perbarui data sekarang?")) {
+			const data = { id: 1 }
+			const hasil = await postData("get_all_data", data);
+			await message(hasil);
+			this.setup();
+		}
+	}
+}
+
+const digital = new ProdukDigital();
+
+// tutup jendela / dropdown saat klik di luar
+let modalTerbukaSaatIni = false;
+document.addEventListener("click", () => {
+	const modal = document.querySelector(".custom-modal");
+	const lc = document.querySelector(".lc");
+	const over = document.querySelector(".dropdown-overlay");
+	modalTerbukaSaatIni =
+		!modal.classList.contains("hidden") ||
+		!lc.classList.contains("hidden") ||
+		!(over?.classList.contains("hidden") ?? true);
+}, true);
+
+function tutupModalDanLc() {
+	document.querySelector(".custom-modal").classList.add("hidden");
+	document.querySelector(".lc").classList.add("hidden");
+	document.querySelector(".dropdown-overlay")?.remove();
+}
+
+document.addEventListener("click", (e) => {
+	if (e.target.closest(".custom-modal-content, .lc-content, .dropdown-overlay")) return;
+	if (modalTerbukaSaatIni) tutupModalDanLc();
+});
+
+document.addEventListener("keydown", (e) => {
+	if (e.key !== "Escape") return;
+	if (e.target.closest(".custom-modal-content, .lc-content")) return;
+	tutupModalDanLc();
+});
+
+window.onload = async () => {
+	const valid = await postDataKedua("periksa_admin", { id: 1 });
+	if (!valid?.stat) {
+		location.href = url;
+		return;
+	}
+	digital.setup();
+};
+</script>
+</body>
+</html>

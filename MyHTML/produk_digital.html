@@ -16,63 +16,167 @@
 	<script>if (window.eruda) eruda.init();</script>
 	
 	<style>
+:root {
+	--aksen: var(--primary, #1665d8);
+	--kartu: var(--surface, #fff);
+	--garis: var(--border, #e5e9f0);
+	--tulisan: var(--text, #172033);
+	--bayang: 0 4px 16px rgba(15, 30, 60, .08);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-.tengah {
-	border: none;
-	border-radius: 0;
-	padding: 0;
-	margin: 0;
-	background: transparent;
-	gap: 0;
+body { margin: 0; }
+
+/* header */
+.atas { display: flex; align-items: center; gap: 10px; padding: 10px 16px; margin: 0; border: none; z-index: 150; background: var(--aksen); box-shadow: none; }
+.atas .judul-opsi { margin: 0; }
+.atas .judul-opsi { color: #fff; font-size: 1.05rem; font-weight: 700; letter-spacing: .2px; }
+#profil { background: #fff; border-radius: 50%; padding: 6px; width: 36px; height: 36px; object-fit: contain; }
+.judul-opsi { margin-left: 0; flex: 1 1 0; width: auto; min-width: 0; }
+
+.tengah { border: none; border-radius: 0; padding: 0; margin: 0; background: transparent; gap: 0; }
+.big-container, .profil-container {
+	margin: 0; padding: 0; border: none; border-radius: 0; background: transparent;
 }
 
+/* kartu saldo */
 #saldo {
-	background: var(--kiri-panel);
+	background: linear-gradient(160deg, var(--aksen), color-mix(in srgb, var(--aksen) 70%, #000));
 	border: none;
-	border-radius: 0 0 30px 30px;
-	padding: 10px;
+	border-radius: 0 0 28px 28px;
+	padding: 14px 16px 62px;
 	margin: 0;
-	align-items: flex-start;
-	min-height: 150px;
-	gap: 2px;
+	align-items: stretch;
+	min-height: 132px;
 }
+#saldo > .container-horizontal { width: 100%; align-items: center; gap: 10px; padding: 0; margin: 0; }
+#saldo button {
+	display: flex; align-items: center;
+	background: rgba(255,255,255,.14) !important;
+	color: #fff !important;
+	border: none !important;
+	border-radius: 16px;
+	padding: 10px 14px;
+	margin: 0;
+	font-weight: 700;
+	box-shadow: none;
+}
+#saldo button img { width: 32px; height: 32px; padding: 0; background: transparent; object-fit: contain; }
+#saldo button:last-child { flex: 0 0 auto; width: auto; padding: 10px; }
 
+/* menu layanan */
 #isi {
-	margin: 25px;
-	border: 1px solid var(--border);
-	margin-top: -50px;
+	margin: -46px 14px 14px;
+	padding: 14px 8px;
+	gap: 14px 4px;
+	position: relative;
 	z-index: 100;
-	background: var(--surface);
-	border-radius: 30px;
-	padding: 10px;
+	background: var(--kartu);
+	border: 1px solid var(--garis);
+	border-radius: 20px;
+	box-shadow: var(--bayang);
+}
+#isi button.container {
+	display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+	gap: 7px; margin: 0; padding: 0 2px; min-width: 0; min-height: 0;
+	background: transparent; border: none; box-shadow: none;
+	color: var(--tulisan);
+	font-size: .72rem; font-weight: 600; line-height: 1.25;
+	text-align: center; overflow: hidden; overflow-wrap: anywhere;
+}
+#isi button.container img {
+	width: 52px; height: 52px; padding: 11px; object-fit: contain;
+	border-radius: 18px;
+	background: color-mix(in srgb, var(--aksen) 12%, transparent);
+	transition: transform .12s;
+}
+#isi button.container:active img { transform: scale(.92); }
+#isi .invisible-btn {
+	display: flex; align-items: center; gap: 12px; grid-column: 1 / -1;
+	width: 100%; padding: 12px; margin: 0;
+	background: transparent; border: none; border-radius: 12px;
+	color: var(--tulisan); font-weight: 600;
+}
+#isi .invisible-btn img { width: 26px; height: 26px; }
+#isi .invisible-btn::after { content: "\203A"; margin-left: auto; font-size: 1.4rem; opacity: .5; }
+
+/* panel produk */
+.big-container > fieldset.field {
+	margin: 0 14px 96px !important;
+	padding: 14px;
+	min-width: 0;
+	background: var(--kartu);
+	border: 1px solid var(--garis);
+	border-radius: 20px;
+	box-shadow: var(--bayang);
+}
+#legend {
+	float: left; width: 100%; padding: 0 0 10px; margin-bottom: 10px;
+	border-bottom: 1px solid var(--garis);
+	font-size: 1rem; font-weight: 700; color: var(--tulisan);
+}
+#info {
+	clear: both; display: block; white-space: pre-line;
+	padding: 10px 12px; border-radius: 12px;
+	background: color-mix(in srgb, var(--aksen) 9%, transparent);
+	font-size: .78rem; line-height: 1.5;
+}
+#frame-produk { gap: 8px; min-width: 0; }
+#frame-produk > * { min-width: 0; }
+#frame-produk:not(:empty) { margin-top: 12px !important; }
+
+/* form */
+input, select, textarea, .entry {
+	border: 1px solid var(--garis);
+	border-radius: 12px !important;
+	min-height: 44px;
+	font-size: .9rem;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--aksen); outline-offset: -1px; }
+.btn { border-radius: 12px; font-weight: 700; min-height: 42px; }
+#frame-produk .btn:not(.btn-cancel), .lc-content .btn:not(.btn-cancel), #modalBtnOK {
+	background: var(--aksen); color: #fff; border-color: var(--aksen);
 }
 
-.lc {
-	display: flex;
-	align-items: flex-end;
-	padding: 0;	
-}
+/* tabel */
+table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+th, td { padding: 11px 10px; border: none; border-bottom: 1px solid var(--garis); text-align: left; }
+th { background: var(--aksen); color: #fff; font-size: .72rem; text-transform: uppercase; letter-spacing: .4px; }
+tbody tr:active, table tr:has(td):active { background: color-mix(in srgb, var(--aksen) 14%, transparent); }
 
-.lc-content {
-	border-radius: 20px 20px 0 0;
-	width: 100%;
-	max-width: 100%;
+/* navigasi bawah */
+.bawah {
+	position: fixed; left: 0; right: 0; bottom: 0; margin: 0;
+	display: flex; justify-content: space-around;
+	background: var(--kartu);
+	border-top: 1px solid var(--garis);
+	box-shadow: 0 -4px 16px rgba(15, 30, 60, .07);
+	padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+	z-index: 140;
 }
+#nav button {
+	flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+	margin: 0; padding: 4px; min-height: 0; box-shadow: none; background: transparent; border: none;
+	color: var(--tulisan); font-size: .7rem; font-weight: 600; opacity: .55;
+}
+#nav button img { width: 22px; height: 22px; }
+#nav button.aktif { opacity: 1; color: var(--aksen); }
+
+/* jendela */
+.lc { display: flex; align-items: flex-end; padding: 0; }
+.lc-content { width: 100%; max-width: 100%; border-radius: 24px 24px 0 0; }
+.custom-modal-content { border-radius: 20px; width: min(90%, 360px); }
+.lc.hidden, .custom-modal.hidden, #modalInput.hidden { display: none; }
 
 @media (min-width: 600px) {
-	.lc {
-		align-items: center;
-		padding: 16px;
-	}
-
-	.lc-content {
-		width: auto;
-		max-width: 90%;
-		border-radius: var(--radius-lg);
-	}
+	.lc { align-items: center; padding: 16px; }
+	.lc-content { width: auto; max-width: 90%; border-radius: 20px; }
+	#saldo { min-height: 0; padding-bottom: 14px; border-radius: 20px; }
+	#isi { display: flex; flex-direction: column; justify-content: flex-start; margin: 14px 0; gap: 4px; }
+	#isi button.container { flex-direction: row; justify-content: flex-start; text-align: left; gap: 12px; padding: 4px 8px; font-size: .85rem; }
+	#isi button.container img { width: 40px; height: 40px; padding: 8px; border-radius: 12px; }
 }
-
-	</style>
+</style>
 	
 </head>
 
@@ -84,12 +188,19 @@
 	</div>
 	
 	<div class="atas">
-		<h3 class="tt" onclick="location.href = url">&#x2190;</h3>
 		<h3 class="judul-opsi" id="judul-opsi"></h3>
+		<img class="icon" id="profil" alt="">
 	</div>
-	<div class="tengah">
-		<div class="container" id="saldo"></div>
-		<div class="kisi" id="isi" style="grid-template-columns: repeat(4, 1fr)"></div>		
+	<div class="big-container">
+		<div class="profil-container">
+			<div class="container" id="saldo"></div>
+			<div class="kisi" id="isi" style="grid-template-columns: repeat(4, 1fr)"></div>
+		</div>
+		<fieldset class="field" style="margin: 10px;">
+			<legend id="legend">Data produk</legend>
+			<label id="info" class="biasa">Klik produk diatas untuk melihat detailnya dibawah!</label>
+			<div class="container" id="frame-produk"></div>
+		</fieldset>		
 	</div>
 	<div class="bawah" id="nav"></div>
 
@@ -116,21 +227,58 @@ const primary = rootStyle.getPropertyValue("--primary").trim();
 const primarySoft = rootStyle.getPropertyValue("--primary-soft").trim();
 const kiriBg = rootStyle.getPropertyValue("--kiri-bg").trim();
 
-const judulAtas = document.getElementById("judul-opsi"); // dipakai resetJudul() di helper
+const judulAtas = document.getElementById("judul-opsi");
 const berhasil = "✅ Berhasil";
 const gagal = "❌ Gagal";
 const error = "⛔ Error";
 const confirm = "❓Konfirmasi";
 const pesanGagal = "Terjadi kesalahan saat mengunggah data.";
 let formatUang = ["Rp", "kiri", ".", ",", "2"];
+const increase = 500;
 
 function polos(div) {
-	div.style.padding = "0";
+	div.style.padding = "1px";
 	div.style.margin = "0";
 	div.style.border = "none";
 	div.style.background = "transparent";
 	return div;
 }
+
+function tabelGulir(parent, tabel) {
+	const el = polos(parent);
+	el.style.display = "block";
+	el.style.width = "100%";
+	el.style.overflowX = "auto";
+	tabel.style.whiteSpace = "nowrap";
+	el.appendChild(tabel);
+	return tabel;
+}
+
+function headerMaker(parent, header) {
+	let head = "<tr>";
+	for (const item of header) head += `<th>${capitalize(item.replaceAll("_"," "))}</th>`;
+	head += "</tr>";
+	const tabel = makeTable(head);
+	tabelGulir(parent, tabel);
+	return tabel;
+}
+
+function tombolGambar(parent, teks, gambar, aksi, kelas = "container btn") {
+	const btn = document.createElement("button");
+	btn.className = kelas;
+	btn.innerHTML = html`<img src="${url + gambar}" alt="">${teks}`;
+	btn.onclick = aksi;
+	parent.appendChild(btn);
+}
+
+function stts(status) {
+	return [
+		status.toLowerCase() === "available" ? "Tersedia" : "Habis",
+		status.toLowerCase() !== "available" ? "#F00004" : "#1E7F00"
+	]
+}
+
+function inPrice(price) { return formatMataUang(safeFloat(price) + increase); }
 
 class ProdukDigital {
 	constructor() {
@@ -177,8 +325,11 @@ class ProdukDigital {
 		  "0888": "SMARTFREN",
 		  "0889": "SMARTFREN"
 		}
+		this.mapKey = {
+			nama: "name", kode: "code", harga: "price"
+		}
 	}
-	
+
 	async setup() {
 		resetJudul("Produk digital");
 		hideWindow();
@@ -201,9 +352,11 @@ class ProdukDigital {
 			"paket-lainnya": "elektronik.png",
 			"transfer bank": "transfer_bank.png"
 		}
+		showPopupLoading("Menyiapkan data...");
 		this.dataUtama = await getDt("get_digital_product") ?? {};
 		this.pecahData();
 		this.prepareFrames();
+		hidePopupLoading();
 		this.tampilkanUtama()
 	}
 	
@@ -232,11 +385,10 @@ class ProdukDigital {
 	
 	
 	makeElement(parent, judul, inp, state=false) {
-		const [, placeholder, tipe] = inp;
-		parent.appendChild(makeLabel(judul, "teks"));
-		const item = makeEntry(placeholder, tipe);
+		const [placeholder, tipe] = inp;
+		makeLabel(judul, "teks", parent);
+		const item = makeEntry(placeholder, tipe, parent);
 		item.readOnly = state;
-		parent.appendChild(item);
 		return item;
 	}
 	
@@ -263,54 +415,50 @@ class ProdukDigital {
 		this.hargaDasar = 0;
 		const perhatian = ketentuan[0];
 		const petunjuk = ketentuan[1];
-		const j = pembuatJendela();
-		const pr = pembuatField(j, "Social media");
-		const listWarning = makeParent("container");
-		pr.appendChild(listWarning);
-		for (const item of perhatian) {
-			listWarning.appendChild(
-				makeLabel(item, "biasa")
-			);
-		}
-		const field = pembuatField(pr, "Pesanan");
-		field.style.background = "white";
 		
+		this.legend.textContent = "Media sosial";
+		this.utama.innerHTML = "";
+		let teksWarning = "";
+		for (const item of perhatian) teksWarning += item + "\n";
+		this.infoLabel.textContent = teksWarning;
+		
+		const field = makeParent("container", this.utama);
 		const kategori = [...new Set(this.media.map(p => p.category))];
-		field.appendChild(makeLabel("Pilih kategori", "teks"));
+		makeLabel("Pilih kategori", "teks", field);
 		const comboKategori = pembuatCombo(field, "- Pilih satu -", kategori);
-		field.appendChild(makeLabel("Layanan", "teks"));
+		makeLabel("Layanan", "teks", field);
 		this.comboLayanan = pembuatCombo(field, "- Pilih satu -", []);
 		
-		field.appendChild(makeLabel("Deskripsi", "teks"));
+		makeLabel("Deskripsi", "teks", field);
 		this.desk = document.createElement("textarea");
+		this.desk.rows = 10;
 		this.desk.className = "entry";
 		this.desk.readOnly = true;
 		field.appendChild(this.desk);
 		
-		this.harga = this.makeElement(field, "Harga/1000", ["price", "Harga produk", "text"], true);
-		this.min = this.makeElement(field, "Minimal order", ["min", "Minimal order", "number"], true);
-		this.max = this.makeElement(field, "Maksimal order", ["max", "Maksimal order", "text"], true);
-		this.dataTujuan = this.makeElement(field, "Data tujuan", ["data tujuan", "Data tujuan", "text"]);
-		this.jumlah = this.makeElement(field, "Jumlah pembelian", ["jumlah", "Jumlah pembelian", "number"]);
-		this.total = this.makeElement(field, "Total harga", ["total", "Total pembelian", "text"], true);
-		this.pin = this.makeElement(field, "PIN keamanan", ["pin", "PIN keamanan", "number"]);
+		this.harga = this.makeElement(field, "Harga/1000", ["Harga produk", "text"], true);
+		this.min = this.makeElement(field, "Minimal order", ["Minimal order", "number"], true);
+		this.max = this.makeElement(field, "Maksimal order", ["Maksimal order", "text"], true);
+		this.dataTujuan = this.makeElement(field, "Data tujuan", ["Data tujuan", "text"]);
+		this.jumlah = this.makeElement(field, "Jumlah pembelian", ["Jumlah pembelian", "number"]);
+		this.total = this.makeElement(field, "Total harga", ["Total pembelian", "text"], true);
+		this.pin = this.makeElement(field, "PIN keamanan", ["PIN keamanan", "number"]);
 		
-		const pBtn = makeParent("container-horizontal");
+		const pBtn = makeParent("container-horizontal", field); polos(pBtn);
 		pBtn.style.justifyContent = "flex-end";
 		
 		pembuatButton(pBtn, [
 			["btn btn-cancel", "Reset", () => this.socialMedia()],
 			["btn", "Pesan", () => this.pesanMedsos()]
 		]);
-		pr.appendChild(pBtn);
 		
-		const direct = makeParent("container");
-		direct.appendChild(makeLabel(petunjuk[0], "jdl"));
+		const direct = makeParent("container", this.utama);
+		makeLabel(petunjuk[0], "jdl", direct);
 		let ul = null;
 		for (const ill of petunjuk.slice(1,petunjuk.length - 1)) {
 			const i = ill.trim();
 			if (i.endsWith(":")) {
-				direct.appendChild(makeLabel(i, "teks"));
+				makeLabel(i, "teks", direct);
 				ul = document.createElement("ul");
 				ul.style.paddingLeft = "20px";
 				direct.appendChild(ul);
@@ -322,8 +470,6 @@ class ProdukDigital {
 				}
 			}
 		}
-		pr.appendChild(direct);
-		
 		comboKategori.onchange = () => this.kumpulkanKategorimedsos(comboKategori.value);
 		this.comboLayanan.onchange = () => this.kalkulasiSosial();
 		this.jumlah.oninput = () => this.hitungTotal();
@@ -397,61 +543,85 @@ class ProdukDigital {
 		}
 	}
 	
-	tunjukkanData(parent,combo,nomor,separator,tambahan) {
-		parent.innerHTML = "";
-		if (!nomor.length || !combo) {
-			const lbl = makeLabel("Nomor tidak valid", "biasa");
-			lbl.style.color = "red";
-			parent.appendChild(lbl);
+	async tunjukkanData(combo,nomor,separator,tambahan,keys,tabel) {
+		if (!nomor.length || !combo || combo.toLowerCase() === "- pilih brand -") {
+			await modalShow(gagal, "Nomor atau brand tidak valid");
 			return;
 		}
 		const filter = this.dataFilter.filter(pr => pr[separator].toLowerCase() === combo.toLowerCase());
-		for (const item of filter) {
-			const btn = this.makeBt(parent);
-			if (item.status.toLowerCase() !== "available")
-				btn.style.border = "2px solid red";
-			for (const i of [
-				makeLabel(item.name, "teks"),
-				makeLabel(`Kode: ${item.code}`, "teks"),
-				makeLabel(`Harga: ${formatMataUang(item.price.basic)}`, "teks"),
-				makeLabel(`Status: ${item.status.toLowerCase() === "available" ? "Tersedia" : "Habis"}`, "teks")
-			]) btn.appendChild(i);
-			btn.onclick = () => this.konfirmasiPesanan(nomor, item.code, item.name, item.status, item.price.basic, item.note, tambahan);
-		}
+		tabel.tBodies[0].innerHTML = "";
+		filter.forEach((item, i) => {
+			let [s,c] = stts(item.status);
+			let teks = html`<td style="color: ${c};">${i+1}</td>`;
+			for (const j of keys.slice(1, keys.length)) {
+				let val = j === "harga" ? inPrice(item[this.mapKey[j] ?? j].basic) : String(item[this.mapKey[j] ?? j]);
+				if (j === "status") val = s;
+				teks += html`<td style="color: ${c};">${val}</td>`;
+			}
+			const tr = document.createElement("tr");
+			tr.innerHTML = teks;
+			tabel.appendChild(tr);
+			tr.onclick = () => this.konfirmasiPesanan(
+				nomor,
+				item.code,
+				item.name,
+				item.status,
+				item.price.basic,
+				item.note,
+				tambahan
+			);
+		});
 	}
 	
 	firstShow(aspek, key, placeholder, tipe, val, judul) {
-		const p = pembuatJendela();
-		const parent = pembuatField(p, judul);
+		this.utama.innerHTML = "";
+		this.legend.textContent = capitalize(judul.replaceAll("-"," "));
+		this.infoLabel.textContent = "Perhatikan nomor id atau nomor tujuan. Harap masukkan nomor yang benar!";
+		
+		makeLabel(capitalize(key), "teks", this.utama);
+		const fr = makeParent("container-horizontal", this.utama); polos(fr);
+		const num = entryMaker(placeholder, tipe, "Pictures/edit.png", fr);
 		const evil = [...new Set(this.dataFilter.map(p => p[aspek]))];
-		const num = pembuatEntry(parent, [[key, placeholder, tipe]]);
-		const combo = pembuatCombo(parent, "- Pilih satu -", evil);
-		const prt = this.makePr(parent, val)
-		combo.onchange = () => this.tunjukkanData(prt, combo.value, num[key].value.trim(), aspek, combo.value);
-		num[key].oninput = combo.onchange;
+		const combo = pembuatCombo(fr, "- Pilih satu -", evil);
+		const prt = makeParent("container", this.utama);
+		const keys = ["no", "nama", "brand", "kode", "harga", "status"];
+		const tabel = headerMaker(prt, keys);		
+		combo.onchange = () => this.tunjukkanData(
+			combo.value,
+			num.value.trim(),
+			aspek,
+			combo.value,
+			keys,
+			tabel
+		);
+		num.focus();
 	}
 	
 	//bagian token listtik//
-	kelolaTokenListrik(tipe) {
-		const p = pembuatJendela();
-		const parent = pembuatField(p, "token pln");
-		makeLabel("Nomor meter", "teks", parent);
-		const n = entryMaker("Masukkan nomor meter...", "number", "Pictures/edit.png", parent);
+	kelolaTokenListrik() {
+		this.legend.textContent = "Token listrik";
+		this.infoLabel.textContent = `Masukkan nomor meter terlebih dahulu lalu klik item produk untuk lanjut ke checkout transaksi`;
+		this.utama.innerHTML = "";
+		
+		makeLabel("Nomor meter", "teks", this.utama);
+		const n = entryMaker("Masukkan nomor meter...", "number", "Pictures/edit.png", this.utama);
 		n.focus();
-		makeLabel(`Masukkan nomor meter terlebih dahulu lalu klik item produk untuk lanjut ke checkout transaksi`, "biasa", parent);
-		const fr = makeParent("container", parent); polos(fr);
-		for (const item of this.dataFilter) {
-			const bt = makeParent("container", fr);
-			if (item.status.toLowerCase() !== "available") bt.style.border = "2px double red";
-			makeLabel(item.name, "teks", bt);
-			makeLabel(`Kode: ${item.code}`, "biasa", bt);
-			const p = makeParent("container-horizontal", bt); polos(p);
-			const harga = makeLabel(`Harga: ${formatMataUang(item.price.basic)}`, "biasa", p);
-			harga.style.width = "auto";
-			harga.style.minWidth = "0";
-			harga.style.flex = "1 1 0";
-			makeLabel(`Status: ${item.status.toLowerCase() === "available" ? "Tersedia" : "Habis"}`, "biasa", p);
-			bt.onclick = (e) => this.konfirmasiPesanan(
+		const fr = makeParent("container", this.utama);
+		const keys = ["no", "nama", "brand", "kode", "harga", "status"];
+		const tabel = headerMaker(fr, keys);
+		
+		this.dataFilter.forEach((item, i) => {
+			let [s,c] = stts(item.status);
+			let teks = html`<td style="color: ${c};">${i+1}</td>`;
+			for (const j of keys.slice(1, keys.length)) {
+				let val = j === "harga" ? inPrice(item[this.mapKey[j] ?? j].basic) : String(item[this.mapKey[j] ?? j]);
+				if (j === "status") val = s;
+				teks += html`<td style="color: ${c};">${val}</td>`;
+			}
+			const tr = document.createElement("tr");
+			tr.innerHTML = teks;
+			tabel.appendChild(tr);
+			tr.onclick = () => this.konfirmasiPesanan(
 				n.value.trim(),
 				item.code,
 				item.name,
@@ -460,40 +630,57 @@ class ProdukDigital {
 				item.note,
 				"PLN"
 			);
-		}
-		
+		});
 	}
 	//akhir bagian token listrik//
 	
 	//bagian paket//	
 	kelolaPaket(tipe) {
-		const p = pembuatJendela();
-		const parent = pembuatField(p, tipe.replaceAll("-", " "));
+		this.utama.innerHTML = "";
+		this.legend.textContent = capitalize(tipe.replaceAll("-"," "));
+		this.infoLabel.textContent = "Paket internet Telkomsel rata-rata mendapatkan kuota tergantung zona.\n\nPaket internet Indosat jika gagal 2x harap UNREG paket sebelumnya / hubungi admin.";
 		
-		if (tipe.toLowerCase() === "paket-internet") {
-			const info = pembuatField(parent, "informasi");
-			info.appendChild(makeLabel("Paket internet Telkomsel rata-rata mendapatkan kuota tergantung zona", "biasa"));
-			info.appendChild(makeLabel("Paket internet Indosat jika gagal 2x harap UNREG paket sebelumnya / hubungi admin", "biasa"));
-		}
-		const nomor = pembuatEntry(parent, [["nomor", "Masukkan nomor", "number"]]);
+		makeLabel("Nomor telepon", "teks", this.utama);
+		const fr = makeParent("container-horizontal", this.utama); polos(fr);
+		const nomor = entryMaker("Masukkan nomor telepon...", "number", "Pictures/edit.png", fr);
 		const brand = [...new Set(this.dataFilter.map(p => p.brand))];
-		const combo = pembuatCombo(parent, brand[0], brand.slice(1, brand.length));
-		const pr = this.makePr(parent, 2);
-		combo.onchange = () => this.tunjukkanData(pr, combo.value, nomor.nomor.value.trim(), "brand", this.mapNope[nomor.nomor.value.trim().slice(0,4)] ?? combo.value);
-		nomor.nomor.oninput = combo.onchange;
+		const combo = pembuatCombo(fr, "- Pilih brand -", brand);
+		const pr = makeParent("container", this.utama); polos(pr);
+		const keys = ["no", "nama", "kode", "harga", "status"];
+		const tabel = headerMaker(pr, keys);
+		combo.onchange = () => this.tunjukkanData(
+			combo.value,
+			nomor.value.trim(),
+			"brand",
+			this.mapNope[nomor.value.trim().slice(0,4)] ?? combo.value,
+			keys,
+			tabel
+		);
+		nomor.focus()
 	}
 	//akhir bagian paket//
 	
 	//bagian pulsa internasional//
 	pulsaInternasional() {
-		const p = pembuatJendela();
-		const parent = pembuatField(p, "Pulsa internasional");
+		this.utama.innerHTML = "";
+		this.legend.textContent = "Pulsa internasional";
+		this.infoLabel.textContent = "Beli pulsa lintas negara!";
+		const fr1 = makeParent("container-horizontal", this.utama); polos(fr1);
+		const n = entryMaker("Masukkan nomor telepon...", "number", "Pictures/edit.png", fr1);
 		const brand = [...new Set(this.dataFilter.map(p => p.brand))];
-		const combo = pembuatCombo(parent, brand[0], brand.slice(1,brand.length));
-		const n = pembuatEntry(parent, [["nomor", "Masukkan nomor telepon", "number"]]);
-		const pr = this.makePr(parent, 2);
-		n.nomor.oninput = () => this.tunjukkanData(pr, combo.value, n.nomor.value.trim(), "brand", combo.value);
-		combo.onchange = n.nomor.oninput;
+		const combo = pembuatCombo(fr1, "- Pilih brand -", brand);
+		const pr = makeParent("container", this.utama); polos(pr);
+		const keys = ["no", "nama", "kode", "harga", "status"];
+		const tabel = headerMaker(pr, keys);
+		combo.onchange = () => this.tunjukkanData(
+			combo.value,
+			n.value.trim(),
+			"brand",
+			combo.value,
+			keys,
+			tabel
+		);
+		n.focus();
 	}
 	//akhir bagian pulsa internasional//
 	
@@ -528,47 +715,49 @@ class ProdukDigital {
 			await modalShow(gagal, "Silahkan masukkan nomor terlebih dahulu");
 			return;
 		}
-		setTimeout(() => {
-			const p = pembuatJendela();
-			const utama = pembuatField(p, "Konfirmasi pesanan");
-			const n = pembuatField(utama, "Nomor tujuan");
-			n.appendChild(makeLabel(`${nomor} - ${tambahan}`, "judul"));
-			const i = pembuatField(utama, "informasi pesanan");
-			for (const item of [
-				makeLabel(`Nama produk: ${nama}`, "teks"),
-				makeLabel(`Kode produk: ${kode}`, "teks"),
-				makeLabel(`Harga: ${formatMataUang(harga)}`, "teks"),
-				makeLabel(`Status produk: ${status.toLowerCase() === "available" ? "Tersedia" : "Habis"}`, "teks"),
-				makeLabel(`Catatan: ${catatan}`, "biasa")
-			]) i.appendChild(item);
-			
-			const isEnough = this.dataProfil.balance >= harga;
-			if (!isEnough) {
-				const lbl = makeLabel("Saldo Anda tidak cukup untuk membeli produk ini", "biasa");
-				lbl.style.color = "red";
-				i.appendChild(lbl);
-			}
-			i.appendChild(makeButton("btn", "Pesan", () => this.pesanPulsa(nomor, kode, nama)));
-			
-			for (const item of [n,i]) item.style.background = "white";
-			
-		}, 0);
+		const total = safeFloat(harga) + increase;
+		const p = pembuatJendela();
+		const field = pembuatField(p, "Konfirmasi pesanan");
+		makeLabel("Nomor tujuan", "teks", field);
+		const prt = makeParent("container-horizontal", field); polos(prt);
+		makeLabel(`${nomor} - ${tambahan}`, "teks", prt);
+		
+		const field2 = pembuatField(field, "Informasi pesanan");
+		field2.style.background = "var(--surface)";
+		for (const [k,v] of [
+			[`Nama produk: ${nama}`, "teks"],
+			[`Kode produk: ${kode}`, "biasa"],
+			[`Harga: ${formatMataUang(total)}`, "teks"],
+			[`Status produk: ${status.toLowerCase() !== "available" ? "Habis" : "Tersedia"}`, "biasa"],
+			[`Catatan: ${catatan}`, "biasa"]
+		]) makeLabel(k, v, field2);
+		const isEnough = this.dataProfil.balance >= total;
+		if (!isEnough) {
+			makeLabel("Saldo Anda tidak cukup untuk membeli produk ini", "biasa", field).style.color = "red";
+		}
+		makeButton("btn", "Pesan", () => this.pesanPulsa(nomor, kode, nama), null, field);
 	}
 	
 	kelolaPulsa(tipe) {
-		const p = pembuatJendela();
-		const parent = pembuatField(p, tipe.replaceAll("-", " "));
-		const nomor = pembuatEntry(parent, [
-			["nomor", "Masukkan nomor telepon", "number"]
-		]);
-		const alas = this.makePr(parent, 2);
-		nomor.nomor.oninput = () => this.tunjukkanData(
-			alas,
-			this.mapNope[nomor.nomor.value.trim().slice(0,4)],
-			nomor.nomor.value.trim(),
+		const t = capitalize(tipe.replaceAll("-"," "));
+		this.legend.textContent = capitalize(t);
+		this.infoLabel.textContent = `Pilih produk ${t} dibawah. Harap masukkan nomor tujuan dengan benar!`;
+		this.utama.innerHTML = "";
+		makeLabel("Nomor tujuan", "teks", this.utama);
+		const pr = makeParent("container-horizontal", this.utama); polos(pr);
+		const nomor = entryMaker("Masukkan nomor telepon...", "number", "Pictures/edit.png", pr);
+		const alas = makeParent("container", this.utama);
+		const keys = ["no", "nama", "brand", "kode", "harga", "status"];
+		const tabel = headerMaker(alas, keys);
+		makeButton("btn", "Lanjut", () => this.tunjukkanData(
+			this.mapNope[nomor.value.trim().slice(0,4)],
+			nomor.value.trim(),
 			"brand",
-			this.mapNope[nomor.nomor.value.trim().slice(0,4)]
-		);		
+			this.mapNope[nomor.value.trim().slice(0,4)],
+			keys,
+			tabel
+		), null, pr);
+		nomor.focus();		
 	}
 	//akhir bagian pulsa//
 	
@@ -577,32 +766,14 @@ class ProdukDigital {
 		this.content.classList.remove("mode-list");
 		this.tandaiNav(0);
 		const kategori = [...new Set(this.dataProduk.map(p => p.type))];
-		for (const item of kategori.filter(p => !["not-filtered", "voucher-game"].includes(p.toLowerCase()))) {
-			let teks = item.toLowerCase() !== "saldo-emoney" ?
-				capitalize(item.replaceAll("-"," ")) :
-				"Saldo E-Money";
-			const btn = makeButton("container btn", teks, () => this.filterProduk(item), `Pictures/${this.mapGambar[item.toLowerCase()]}`);
-			this.content.appendChild(btn);
+		for (const item of kategori) {
+			const k = item.toLowerCase();
+			if (k === "not-filtered" || k === "voucher-game") continue;
+			const teks = k === "saldo-emoney" ? "Saldo E-Money" : capitalize(item.replaceAll("-", " "));
+			tombolGambar(this.content, teks, `Pictures/${this.mapGambar[k]}`, () => this.filterProduk(item));
 		}
-		
-		pembuatButtonGambar(this.content, [
-			["container btn", "Game & streaming", () => this.gameStreaming(), "Pictures/game.png"],
-			["container btn", "Social media", () => this.socialMedia(), "Pictures/tiktok.png"]
-		]);
-		this.content.querySelectorAll("img").forEach(i => {
-			i.style.background = "var(--border)";
-			i.style.padding = "10px";
-			i.style.width = "50px";
-			i.style.height = "50px";
-			i.style.borderRadius = "10px";
-		});
-		this.content.querySelectorAll("button").forEach(b => {
-			b.style.background = "transparent";
-			b.style.fontWeight = "500";
-			b.style.color = "var(--text)";
-			b.style.border = "none";
-			b.style.overflow = "hidden";
-		});
+		tombolGambar(this.content, "Game & streaming", "Pictures/game.png", () => this.gameStreaming());
+		tombolGambar(this.content, "Social media", "Pictures/tiktok.png", () => this.socialMedia());
 	}
 	
 	tandaiNav(index) {
@@ -679,12 +850,7 @@ class ProdukDigital {
 		this.content.innerHTML = "";
 		this.content.classList.add("mode-list");
 		this.tandaiNav(2);
-		pembuatButtonGambar(this.content, [
-			["invisible-btn", "Pengaturan PIN", () => this.pengaturanPIN(), "Pictures/password.png"]
-		]);
-		this.content.querySelectorAll("button").forEach(item => {
-			item.style.gridColumn = "1/-1";
-		});
+		tombolGambar(this.content, "Pengaturan PIN", "Pictures/password.png", () => this.pengaturanPIN(), "invisible-btn");
 	}
 	
 	prepareFrames() {
@@ -702,15 +868,13 @@ class ProdukDigital {
 		this.saldo = makeButton("btn", formatMataUang(this.dataProfil.balance ?? 0), null, "Pictures/new_saldo.png", fr);
 		makeButton("btn", "", () => this.getAllData(), "Pictures/new_refresh.png", fr);
 		
-		pembuatButton(this.nav, [
-			["btn", "⌂\nBeranda", () => this.tampilkanUtama()],
-			["btn", "≡\nRiwayat", null],
-			["btn", "⚙\nPengaturan", () => this.pengaturan()]
+		pembuatButtonGambar(this.nav, [
+			["btn", "Beranda", () => this.tampilkanUtama(), "Pictures/home(1).png"],
+			["btn", "Riwayat", () => {}, "Pictures/file.png"],
+			["btn", "Pengaturan", () => this.pengaturan(), "Pictures/setting(1).png"]
 		]);
+		
 		[...this.nav.children].forEach(c => {
-			c.style.width = "auto";
-			c.style.flex = "1 1 0";
-			c.style.minWidth = "0";
 			c.style.background = "transparent";
 			c.style.border = "none";
 			c.style.whiteSpace = "pre-line";
@@ -728,7 +892,54 @@ class ProdukDigital {
 			c.style.background = "transparent";
 		});
 		const uang = this.saldo.querySelector("img");
-		//uang.style.
+		
+		this.infoLabel = document.getElementById("info");
+		this.legend = document.getElementById("legend");
+		this.utama = document.getElementById("frame-produk");
+		polos(this.utama);
+		
+		const profil = document.getElementById("profil");
+		profil.src = "Pictures/username.png";
+		profil.onclick = () => {
+			const parent = makeParent("dropdown-overlay");
+			parent.style.top = "10px";
+			parent.style.right = "10px";
+			parent.style.display = "flex";
+			parent.style.flexDirection = "column";
+			parent.style.padding = "20px";
+			const prt = pembuatField(parent, "Profil");
+			const img = document.createElement("img");
+			img.src = "Pictures/burung-hantu.png";
+			img.style.border = "2px solid var(--primary)";
+			img.style.borderRadius = "50%";
+			img.style.width = "70px";
+			img.style.height = "70px";
+			prt.appendChild(img);
+			const d = this.dataProfil;
+			const ff = makeParent("container", prt);
+			const tabel = headerMaker(ff, ["Aspek", "Value"]);
+			for (const [k,v] of [
+				["Nama pengguna", "username"],
+				["Level pengguna", "level"],
+				["Saldo", "balance"],
+				["Poin", "point"],
+				["Daftar pada", "registered"]
+			]) {
+				const val = k === "Saldo" ? formatMataUang(d[v]) : d[v];
+				const tr = document.createElement("tr");
+				tr.innerHTML = html`
+					<td>${k}</td>
+					<td>${val}</td>
+				`;
+				tabel.appendChild(tr);
+			}
+			pembuatButtonGambar(prt, [
+				["invisible-btn", "Kunjungi VIP-Reseller", () => { window.location.href = "https://vip-reseller.co.id/"; }, "Pictures/link.png"],
+				["invisible-btn", "Kembali", () => { window.location.href = url; }, "Pictures/kembali.png"]
+			]);
+			document.body.appendChild(parent);
+			tabel.querySelector("tr").remove();
+		}
 	}
 	
 	pecahData() {

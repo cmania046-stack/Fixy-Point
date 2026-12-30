@@ -5237,64 +5237,86 @@ class LaporanKeuangan {
 	}
 }
 
-class Laporan {
-	constructor() {
-		this.tengah = document.querySelector(".tengah");
-		this.user = null;
-		this.riwayat = null;
-		this.produk = null;
-		this.info = {
-			"Total penjualan": 0,
-			"Total laba": 0,
-			"Kena pajak": 0,
-			"Pemasukan": 0,
-			"Harga pokok penjualan": 0,
-			"Terjual": 0,
-			"Potongan diskon": 0,
-			"Potongan tingkat": 0
-		}
-		this.produkTerjual = [];
-	}
-	
-	
-	
-	
-	
-	
-	
-	
-
-	
-	
-	
-	
-	laporanLainnya() {
-		resetJudul("Laporan lainnya");
-		this.tengah.innerHTML = "";
-		this.parentTengah = makeParent("frame");
-		this.container = makeParent("container-horizontal");
-		this.container.style.flexWrap= "nowrap";
+class LaporanLainnya {
+	lihatKewajiban(){
+		const p = pembuatJendela();
+		const field = pembuatField(p, "Kewajiban usaha");
+		makeLabel(`Kewajiban usaha dibebankan kepada usaha.`, "biasa", field).style.color = "red";
+		const pr = makeParent("container", field); polos(pr);
 		
-		for (const item of [this.parentTengah, this.container])
-			this.tengah.appendChild(item);
-		this.laporanLabaRugi();
-		this.setPosisiKeuangan();
-		this.setButtons();
+		const keys = Object.keys(this.kewajiban[0] ?? {});
+		const tabel = headerMaker(pr, keys);
+		
+		for (const i of this.kewajiban) {
+			let teks = html``;
+			for (const j of keys) teks += `<td>${j.toLowerCase() === "nilai" ? formatMataUang(Math.round(i[j])) : String(i[j])}</td>`;
+			const tr = document.createElement("tr");
+			tr.innerHTML = teks;
+			tabel.appendChild(tr);
+		}
 	}
 	
-	setButtons() {
-		pembuatButtonGambar(this.container, [
-			["btns2", "Pengambilan", () => this.tambahPengambilan(), "Pictures/add.png"],
-			["btns2", "Tambah kewajiban", () => this.tambahKewajiban(), "Pictures/add.png"],
-			["btns2", "Lihat kewajiban", () => this.lihatKewajiban(), "Pictures/cari.png"]
+	tambahKewajiban(){
+		const parent = pembuatJendela();
+		const field = pembuatField(parent, "Tambah kewajiban");
+		makeLabel("Tambah kewajiban usaha.", "biasa", field);
+		const dataKewajiban = pembuatEntry(field, [
+			["nama", "Masukkan nama...", "text"],
+			["jenis", "Masukkan jenis...", "text"],
+			["nilai", "Masukkan nilai...", "text"]
 		]);
+		moneyMode(dataKewajiban["nilai"]);
+		dataKewajiban["nama"].focus();
+		
+		const simpan = async () => {
+			const h = pecahObject(dataKewajiban);
+			h.nilai = safeFloat(h.nilai.replaceAll("Rp","").replaceAll(".",""));
+			
+			if (!(Object.values(h)).every(Boolean)) {
+				await modalShow(gagal, "Seluruh data harus diisi!");
+				return;
+			}
+			if (await modalShow(confirm, "Data telah siap. Simpan sekarang?"))
+				if (await message(await postDataKedua("tambah_kewajiban", h))) this.setup();
+		}
+		
+		dataKewajiban.nama.focus();
+		makeButton("btn", "Simpan", ()=>simpan(), null, field);
+		addListener(dataKewajiban["nilai"], "keydown", ["Enter"], () => simpan());
 	}
-
-	async lihatDataLabaRugi(frame) {
-		frame.innerHTML="";
-		const prd = this.prdKeuangan.value.toLowerCase();
+	
+	tambahPengambilan() {
+		const parent = pembuatJendela();
+		const field = pembuatField(parent, "Pengambilan pribadi");
+		const label = makeLabel("Validasi owner diperlukan untuk keamanan. Masukkan nama pengguna dan kata sandi owner!", "biasa", field);
+		const frame = makeParent("container", field); polos(frame);
+		
+		const info = pembuatEntry(frame, [
+			["nama", "Masukkan nama...", "text"],
+			["kata sandi", "Masukkan kata sandi...", "password"]
+		]);
+		
+		const validasi = async () => {
+			const nama = info.nama.value.trim();
+			const password = info["kata sandi"].value.trim();
+			if (!nama || !password){
+				await modalShow(gagal, "Seluruh data harus diisi");
+				return;
+			}
+			const upload = await postDataKedua("cek_owner", { nama: nama, pw: password });
+			if (upload.stat.toLowerCase() === "berhasil") {
+				const jumlah = safeFloat(await modalShow("Jumlah", "Masukkan nilai pengambilan", true, "number"));
+				if (jumlah >= 0) if (await message(await postDataKedua("tambah_pengambilan", { jumlah: jumlah }))) this.setup;
+			} else { await message(upload); }
+		}
+		makeButton("btn", "Validasi", () => validasi(), null, field);
+		addListener(info["kata sandi"], "keydown", ["Enter"], () => validasi());
+	}
+	
+	async lihatDataLabaRugi() {
+		const prd = this.periode.value.toLowerCase().replaceAll("-","").trim();
 		const data = await getDt("ambil_keuangan_lengkap/" + encodeURIComponent(prd));
-		console.log(data);
+		
 		const pendapatan = data.reduce((sum,a) => sum + a.pendapatan,0);
 		const hpp = data.reduce((sum,a) => sum + a.hpp,0);
 		const labaKotor = pendapatan - hpp;
@@ -5303,11 +5325,9 @@ class Laporan {
 		const plk = Math.round(labaKotor / pendapatan * 100);
 		const plb = Math.round(labaBersih / labaKotor * 100);
 		
-		const label = makeLabel(`Laporan laba rugi periode ${prd.toLowerCase()}`, "label-data");
-		label.style.gridColumn = "span 3";
-		frame.appendChild(label);
-		
-		for (const [teks, value] of [
+		this.labelLabaRugi.textContent = `Laporan laba rugi periode ${prd.toLowerCase()}`;
+		this.tabelLabaRugi.tBodies[0].innerHTML = "";
+		const d = [
 			["Pendapatan", pendapatan],
 			["Harga pokok penjualan(hpp)", hpp],
 			["Keuntungan kotor", labaKotor],
@@ -5315,41 +5335,20 @@ class Laporan {
 			["Keuntungan bersih", labaBersih],
 			["Persentase keuntungan kotor", plk],
 			["Persentase keuntungan bersih", plb]
-		]) {
-			const a = makeLabel(teks, "biasa");
-			const b = makeLabel(":", "biasa");
-			
-			let val = formatMataUang(Math.round(value));
-			if (["persentase keuntungan kotor", "persentase keuntungan bersih"].includes(teks.toLowerCase())){
-				val = String(Math.round(value)) + "%";
-			}
-			const c = makeLabel(val, "biasa");
-			
-			for (const item of [a,b,c]){
-				frame.appendChild(item);
-			}
-		}
-	}
-
-	laporanLabaRugi() {
-		const parent = pembuatField(this.parentTengah, "Laporan laba rugi");
-		this.prdKeuangan = pembuatCombo(parent, "Semua periode", ["Hari ini", "Minggu ini", "Bulan ini"]);
-		const prt = makeParent("container");
-		prt.style.display = "grid";
-		prt.style.gridTemplateColumns = "repeat(3,1fr)";
-		
-		parent.appendChild(prt);
-		this.prdKeuangan.onchange = () => this.lihatDataLabaRugi(prt);
-		this.lihatDataLabaRugi(prt);
+		];
+		d.forEach(([key, value], i) => {
+			const val = i === (d.length - 1) || i === (d.length - 2) ?
+				`${value}%` : formatMataUang(Math.round(value));
+			const tr = document.createElement("tr");
+			tr.innerHTML = html`
+				<td>${key}</td>
+				<td>${val}</td>
+			`;
+			this.tabelLabaRugi.appendChild(tr);
+		});
 	}
 	
 	async setPosisiKeuangan() {
-		const parent2 = pembuatField(this.parentTengah, "Laporan posisi keuangan");
-		const prt2 = makeParent("container");
-		prt2.style.display = "grid";
-		prt2.style.gridTemplateColumns = "repeat(3,1fr)";
-		parent2.appendChild(prt2);
-		
 		const data = await getDt("get_keuangan");
 		const kas = data.kas || 0;
 		const persediaan = data.persediaan || 0;
@@ -5382,120 +5381,43 @@ class Laporan {
 			["Total keseluruhan aset", totalKeseluruhanAset],
 			["Total keseluruhan ekuitas", totalKeseluruhanEkuitas]
 		];
-
-		for (const [teks, value] of items){
-			let kelas = "biasa";
-			if (["ekuitas", "total keseluruhan aset", "total keseluruhan ekuitas"].includes(teks.toLowerCase())) {
-				kelas = "jdl";
-			}
-			for (const item of [
-				makeLabel(teks, kelas),
-				makeLabel(":", kelas),
-				makeLabel(formatMataUang(Math.round(value)), kelas)
-			]) prt2.appendChild(item);
-		}
-	}
-	
-	lihatKewajiban(){
-		makeWindow();
-		const p = document.querySelector(".lc-content");
-		p.innerHTML = "";
-		
-		p.appendChild(makeButton("invisible-btn", "Data kewajiban usaha", null, "Pictures/edit.png"));
-		const table = makeTable(`
-			<tr>
-				<th>Waktu</th>
-				<th>Nama</th>
-				<th>Jenis</th>
-				<th>Nilai</th>
-				<th>Status</th>
-			</tr>
-		`);
-		p.appendChild(table);
-		this.kewajiban.forEach(item => {
+		this.tabel2.tBodies[0].innerHTML = "";
+		for (const [k,v] of items) {
 			const tr = document.createElement("tr");
-			tr.innerHTML = `
-				<td>${item.waktu}</td>
-				<td>${item.nama}</td>
-				<td>${item.jenis}</td>
-				<td>${formatMataUang(item.nilai)}</td>
-				<td>${item.status}</td>
+			tr.innerHTML = html`
+				<td>${k}</td>
+				<td>${formatMataUang(Math.round(v))}</td>
 			`;
-			table.appendChild(tr);
-		});
-	}
-	
-	tambahKewajiban(){
-		makeWindow();
-		const parent = document.querySelector(".lc-content");
-		parent.innerHTML = "";
-		parent.appendChild(makeButton("invisible-btn", "Tambah kewajiban usaha", null, "Pictures/edit.png"));
-		const dataKewajiban = pembuatEntry(parent, [
-			["nama", "Masukkan nama...", "text"],
-			["jenis", "Masukkan jenis...", "text"],
-			["nilai", "Masukkan nilai...", "number"]
-		]);
-		parent.appendChild(makeButton("btn", "Simpan", ()=>this.simpanKewajiban(dataKewajiban)));
-	}
-	
-	async simpanKewajiban(data){
-		const nama = data.nama.value.trim();
-		const jenis = data.jenis.value.trim();
-		const nilai = safeFloat(data.nilai.value.trim());
-		if (!nama || !jenis || !nilai){ await modalShow(gagal, "Seluruh data harus diisi"); return; }
-		const dataSimpan = {
-			nama: nama,
-			nilai: nilai,
-			jenis: jenis
-		}
-		if (await modalShow(confirm, "Data telah siap. Simpan sekarang?")) {
-			const a = await postDataKedua("tambah_kewajiban", dataSimpan);
-			await message(a);
+			this.tabel2.appendChild(tr);
 		}
 	}
 	
-	tambahPengambilan() {
-		const parent = document.querySelector(".lc-content");
-		parent.innerHTML = "";
-		makeWindow();
-		
-		parent.appendChild(makeButton("invisible-btn", "Validasi owner", null, "Pictures/edit.png"));
-		const info = pembuatEntry(parent, [
-			["nama", "Masukkan nama...", "text"],
-			["kata sandi", "Masukkan kata sandi...", "password"]
-		]);
-		parent.appendChild(makeButton("btn", "Validasi", () => this.validasiPengambilan(info)));
-	}
-	
-	async validasiPengambilan(info){
-		const nama = info.nama.value.trim();
-		const password = info["kata sandi"].value.trim();
-		if (!nama || !password){
-			await modalShow(gagal, "Seluruh data harus diisi");
-			return;
-		}
-		const upload = await postDataKedua("cek_owner", { nama: nama, pw: password });
-		if (upload.stat.toLowerCase() === "berhasil") {
-			const jumlah = safeFloat(await modalShow("Jumlah", "Masukkan nilai pengambilan", true));
-			if (jumlah !== 0){
-				const up = await postDataKedua("tambah_pengambilan", { jumlah: jumlah });
-				await message(up);
-			}
-		} else {
-			await message(upload);
-		}
-	}
-
-	
-
 	async setup() {
-		this.produk = await getData("produk");
-		this.riwayat = await getData("riwayat_penjualan_campuran");
-		this.user = await getData("users");
-		this.pengeluaran = await getData("Pengeluaran");
-		resetJudul("Laporan");
-		this.tengah.innerHTML = "";	
-		this.laporanPenjualanProduk();
+		resetJudul("Laporan lainnya");
+		const t = document.getElementById("tgh");
+		t.innerHTML = "";
+		const atas = pembuatField(t, "Aksi & Menu");
+		const ap = makeParent("container-horizontal", atas); polos(ap);
+		pembuatButtonGambar(ap, [
+			["invisible-btn", "Pengambilan", () => this.tambahPengambilan(), "Pictures/add.png"],
+			["invisible-btn", "Tambah kewajiban", () => this.tambahKewajiban(), "Pictures/add.png"],
+			["invisible-btn", "Lihat kewajiban", () => this.lihatKewajiban(), "Pictures/cari.png"]
+		]);
+		
+		const utama = makeParent("frame", t); polos(utama);
+		const fieldLabaRugi = pembuatField(utama, "Laporan laba rugi");
+		this.periode = pembuatCombo(fieldLabaRugi, "- Semua periode -", ["Hari ini", "Minggu ini", "Bulan ini"]);
+		this.labelLabaRugi = makeLabel("", "biasa", fieldLabaRugi);
+		const frameLabaRugi = makeParent("container", fieldLabaRugi); polos(frameLabaRugi);
+		this.tabelLabaRugi = headerMaker(frameLabaRugi, ["Aspek", "Nilai"]);
+		this.lihatDataLabaRugi();
+		
+		const f2 = pembuatField(utama, "Laporan posisi keuangan");
+		makeLabel("Laporan posisi keuangan menampilkan posisi aset dan perbandingan nilai.", "biasa", f2);
+		const fr2 = makeParent("container", f2); polos(fr2);
+		this.tabel2 = headerMaker(fr2, ["Aspek", "Nilai"]);
+		this.setPosisiKeuangan();
+		this.periode.onchange = () => this.lihatDataLabaRugi();
 	}
 }
 
@@ -6277,7 +6199,6 @@ const cs = new SupplierCustomer();
 const biaya = new Pengeluaran();
 const opsiTransaksi = new OpsiTransaksi();
 const lain = new Lainnya();
-const laporan = new Laporan();
 const dash = new Dashboard();
 const command = new CommandPrompt();
 const openMenu = new Open();
@@ -6292,6 +6213,7 @@ const off = new TransaksiOffline();
 const logHis = new RiwayatLogin();
 const laju = new LaporanPenjualan();
 const lake = new LaporanKeuangan();
+const lala = new LaporanLainnya();
 
 async function setProfil() {
 	const parent = document.getElementById("app");
@@ -6369,7 +6291,7 @@ function setProperties() {
 	pembuatButtonGambar(prtLaporan, [
 		["btn", "Penjualan", async () => {await cek("laporan penjualan", () => laju.setup())}, "Pictures/laporan_penjualan.png"],
 		["btn", "Keuangan", async () => {await cek("laporan keuangan", () => lake.setup())}, "Pictures/laporan_keuangan.png"],
-		["btn", "Lainnya", async () => {await cek("lainnya", () => laporan.laporanLainnya())}, "Pictures/laporan_lainnya.png"]
+		["btn", "Lainnya", async () => {await cek("lainnya", () => lala.setup())}, "Pictures/laporan_lainnya.png"]
 	]);
 	
 	const prtLainnya = document.getElementById("sub-lainnya");
