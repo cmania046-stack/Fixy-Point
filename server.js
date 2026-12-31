@@ -127,7 +127,7 @@ const allowedMethods = [
 ];
 
 const existedTable = [
-	"gaji", "pembayaran_gaji", "riwayat_gaji", "riwayat_profit", "persentase", "riwayat_saldo", "data_saham", "investor", "vouchers_data", "ketentuan_voucher", "stok_flow", "users", "vipayment", "info_admin", "pin", "keuangan_lengkap", "aset_lain", "kewajiban", "Pengeluaran", "profil", "produk", "riwayat_utama", "margin", "produk_diskon", "keuangan", "operator",
+	"riwayat_transaksi", "gaji", "pembayaran_gaji", "riwayat_gaji", "riwayat_profit", "persentase", "riwayat_saldo", "data_saham", "investor", "vouchers_data", "ketentuan_voucher", "stok_flow", "users", "vipayment", "info_admin", "pin", "keuangan_lengkap", "aset_lain", "kewajiban", "Pengeluaran", "profil", "produk", "riwayat_utama", "margin", "produk_diskon", "keuangan", "operator",
 	"device", "customer", "supplier", "pajak", "riwayat_pajak", "riwayat_penjualan_campuran",
 	"media_bayar", "cadangan_keranjang", "hak_akses", "status_qr", "riwayat_login", "shift",
 	"produk_tingkat", "tingkat_a", "tingkat_b", "validasi_owner", "pengaturan_nota", "riwayat_retur",
@@ -222,6 +222,14 @@ const poolInvest = new Pool({
 	max: 10
 });
 
+const poolDigital = new Pool({
+	host: "localhost",
+	user: process.env.DIGITAL_USER,
+	password: process.env.DIGITAL_PASSWORD,
+	database: process.env.DATABASE_KETIGA,
+	max: 10
+});
+
 class Database {
 	async createUser(cl, user, us, pw) {
 		const cekUser = await cl.query("SELECT 1 FROM pg_roles WHERE rolname=$1", [user])
@@ -258,12 +266,18 @@ class Database {
 		const investUS = escapeIdentifier(process.env.INVEST_USER);
 		const investPW = escapeLiteral(process.env.INVEST_PASSWORD);
 		
+		const digitalDB = escapeIdentifier(process.env.DATABASE_KETIGA);
+		const digitalUS = escapeIdentifier(process.env.DIGITAL_USER);
+		const digitalPW = escapeLiteral(process.env.DIGITAL_PASSWORD);
+		
 		console.log(garis);
 		await this.createUser(client, process.env.USER_POSTGRE, us, pw);
 		await this.createUser(client, process.env.INVEST_USER, investUS, investPW);
+		await this.createUser(client, process.env.DIGITAL_USER, digitalUS, digitalPW);
 	
 		await this.createDB(client, process.env.DATABASE, db, us);
 		await this.createDB(client, process.env.DATABASE_KEDUA, investDB, investUS);
+		await this.createDB(client, process.env.DATABASE_KETIGA, digitalDB, digitalUS);
 		console.log(garis);
 		await client.end();
 	}
@@ -285,6 +299,27 @@ class Database {
 		const result = await cl.query(`SELECT COUNT(*) AS total FROM ${table}`);
 		const total = Number(result.rows[0].total);
 		if (total === 0) await cl.query(`INSERT INTO ${table} DEFAULT VALUES`);
+	}
+	
+	async createTablesDigital() {
+		const cl = new Client({
+			host: "localhost",
+			user: process.env.DIGITAL_USER,
+			password: process.env.DIGITAL_PASSWORD,
+			database: process.env.DATABASE_KETIGA
+		});
+		await cl.connect();
+		await cl.query("BEGIN");
+		try {
+			await this.createTable(cl, "vipayment", "profile TEXT, prepaid TEXT, social_media TEXT, game_feature TEXT");
+			await this.createTable(cl, "riwayat_transaksi", "id_transaksi TEXT, waktu TEXT, data TEXT, kode TEXT, servis TEXT, status TEXT, catatan TEXT, saldo FLOAT, harga FLOAT");
+			await cl.query("COMMIT");
+		} catch (err) {
+			await cl.query("ROLLBACK");
+			console.error(err.message);
+		} finally {
+			await cl.end();
+		}
 	}
 	
 	async createTablesInvest() {
@@ -382,7 +417,6 @@ class Database {
 			await this.createTable(cl, "info_admin", "nama TEXT, password TEXT, status INTEGER, ip TEXT");
 			await this.createTable(cl, "kewajiban", "waktu TEXT, nama TEXT, jenis TEXT, nilai DOUBLE PRECISION, status TEXT");
 			await this.createTable(cl, "aset_lain", "waktu_aktif TEXT, nama TEXT, jenis TEXT, nilai DOUBLE PRECISION, status TEXT");
-			await this.createTable(cl, "vipayment", "profile TEXT, prepaid TEXT, social_media TEXT, game_feature TEXT");
 			await this.createTable(cl, "pin", "pin TEXT");
 			await this.createTable(cl, "stok_flow", `
 				id_produk TEXT,
@@ -764,6 +798,7 @@ function periksaToken(token) {
 
 const publik = ["/get_notif_penjualan", "/transaksi", "/post_data/periksa_login_web", "/post_data/periksa_admin", "/make_id_device", "/ketentuan_layanan", "/post_data/periksa_email_web", "/post_data/periksa_jawaban", "/post_data/perbarui_password"];
 const tabelInvest = ["investor", "data_saham", "riwayat_saldo", "persentase", "riwayat_profit"];
+const tabelDigital = ["vipayment", "riwayat_transaksi"];
 
 app.use((req, res, next) => {
 	if (publik.includes(req.path) ||
@@ -791,9 +826,11 @@ app.get("/produk_digital", (req,res) => { res.sendFile(path.join(folderHtml, "pr
 
 app.get("/tabel_tabel", (req, res) => {
 	const tabelUtama = existedTable.filter(p => !tabelInvest.includes(p.toLowerCase()));
+	const utama = tabelUtama.filter(item => !tabelDigital.includes(item.toLowerCase()));
 	res.json({
-		tabel_utama: tabelUtama,
-		tabel_invest: tabelInvest
+		tabel_utama: utama,
+		tabel_invest: tabelInvest,
+		tabel_digital: tabelDigital
 	});
 });
 
@@ -801,7 +838,7 @@ app.get("/export/:tabel", async (req, res) => {
     const tabel = req.params.tabel;
 
     try {
-        const client = tabelInvest.includes(tabel) ? poolInvest : pool;
+        const client = tabelInvest.includes(tabel) ? poolInvest : tabelDigital.includes(tabel) ? poolDigital : pool;
         const { rows } = await client.query(`SELECT * FROM ${tabel}`);
 
         const wb = new ExcelJS.Workbook();
@@ -1066,7 +1103,10 @@ app.get("/lihat_data", async (req,res) => {
 		if (!(periksaToken(token))) throw new Error(`Token Anda palsu atau kadaluarsa. Akses ditolak\nUser tried to access ${tabel}`);
 
 		if (!existedTable.includes(tabel)) throw new Error(`Tabel ${tabel} tidak tersedia`);
-		const { rows: data } = await pool.query(`SELECT * FROM ${tabel}`);
+		const cl = tabelInvest.includes(tabel) ?
+			poolInvest : tabelDigital.includes(tabel) ?
+			poolDigital : pool;
+		const { rows: data } = await cl.query(`SELECT * FROM ${tabel}`);
 		if (data.length) {
 			const firstData = Object.keys(data[0]);
 			const keyKolom = firstData.includes("waktu") ? "waktu" : "tanggal";
@@ -2175,36 +2215,57 @@ async function getData(end, data) {
   }
 }
 
-app.get("/get_digital_product", async (req,res) => {
+app.get("/get_type", async (req, res) => {
 	try {
-		const { rows: [data] } = await pool.query("SELECT * FROM vipayment LIMIT 1");
-		if (kosong(data)) return res.json({});
-		res.json(data);
+		const { rows: [data] } = await poolDigital.query("SELECT prepaid FROM vipayment");
+		const hasil = JSON.parse(data.prepaid) ?? [];
+		res.json({
+			result: true,
+			data: [...new Set(hasil.map(p => p.type))],
+			message: "Data telah terkirim"
+		});
 	} catch (err) {
-		console.log(err);
-		res.json({});
+		res.json({
+			result: false,
+			data: [],
+			message: String(err)
+		});
 	}
 });
 
-app.post("/get_data/:data", async (req, res) => {
+app.get("/get_off_data/:data", async (req, res) => {
 	const data = JSON.parse(req.params.data);
 	const endpoint = data.endpoint ?? "";
 	const tipe = data.tipe ?? "";
 	const tokenPengenal = req.cookies.SESSION_TOKEN;
-
+	
 	if (!(periksaToken(tokenPengenal))) return res.json({
 		result: false,
 		data: [],
 		message: "Anda tidak diizinkan"
 	});
-
-	const p = {
-		key: APIKEY,
-		sign: SIGN,
-		type: tipe
+	
+	try {
+		const { rows: [data] } = await poolDigital.query(`SELECT ${endpoint} FROM vipayment`);
+		if (kosong(data)) return res.status(400).json({
+			result: false,
+			data: [],
+			message: "Data tidak tersedia"
+		});
+		const hasil = JSON.parse(data[endpoint]);
+		res.status(200).json({
+			result: true,
+			data: endpoint.toLowerCase() === "prepaid" ? hasil.filter(p => p.type.toLowerCase() === tipe.toLowerCase()) : hasil,
+			message: "Data telah dikirimkan"
+		});
+	} catch (err) {
+		console.error(err);
+		res.status(500).json({
+			result: false,
+			data: [],
+			message: String(err)
+		});
 	}
-	const hasil = await getData(endpoint, p);
-	res.json(hasil);
 });
 
 app.post("/get_all_data", async (req, res) => {
@@ -2229,7 +2290,7 @@ app.post("/get_all_data", async (req, res) => {
 			.map(([nama, h]) => `${nama}: ${h.message}`);
 		
 		if (gagalVip.length) return res.json({ stat: "Gagal", pesan: gagalVip.join("\n") });
-		await pool.query(`INSERT INTO vipayment (
+		await poolDigital.query(`INSERT INTO vipayment (
 			id, profile, prepaid, social_media, game_feature
 		) VALUES ($1, $2, $3, $4, $5) ON CONFLICT(id)
 			DO UPDATE SET
@@ -2256,29 +2317,86 @@ app.post("/get_all_data", async (req, res) => {
 });
 
 app.post("/beli_produk", async (req, res) => {
-	const data = req.body;
-	//const tokenPengenal = data.token ?? "";
-	const tokenPengenal = req.cookies.SESSION_TOKEN;
-	const endpoint = data.endpoint ?? "";
-	const pin = data.pin ?? "";
-	const pippin = await periksaPin(pin);
-	if (!pippin) return res.json({
-		result: false,
-		data: [],
-		message: "PIN Anda salah"
-	});
+	try {
+		const data = req.body ?? {};
+		const tokenPengenal = req.cookies.SESSION_TOKEN;
+		const endpoint = data.endpoint ?? "";
+		const pin = data.pin ?? "";
 
-	if (!(periksaToken(tokenPengenal))) return res.json({
-		result: false,
-		data: [],
-		message: "Anda tidak diizinkan"
-	});
+		const pippin = await periksaPin(pin);
+		if (!pippin) return res.json({
+			result: false,
+			data: [],
+			message: "PIN Anda salah"
+		});
 
-	delete data.token; delete data.endpoint; delete data.pin;
-	const dataSiap = {...data, key: APIKEY, sign: SIGN, type: "order"}
+		if (!(await periksaToken(tokenPengenal))) return res.json({
+			result: false,
+			data: [],
+			message: "Anda tidak diizinkan"
+		});
 
-	const hasil = await getData(endpoint, dataSiap);
-	res.json(hasil);
+		delete data.token; delete data.endpoint; delete data.pin;
+		const dataSiap = { ...data, key: APIKEY, sign: SIGN, type: "order" };
+
+		const id = "TRX-" + crypto.randomUUID().slice(0, 8).toUpperCase();
+		const { rows: [prepaid] } = await poolDigital.query("SELECT prepaid FROM vipayment");
+		let servis = "";
+		let harga = 0;
+		if (prepaid) {
+			const rs = JSON.parse(prepaid.prepaid);
+			const find = rs.find(p => p.code.toLowerCase() === data.service?.toLowerCase());
+			servis = find?.name ?? "";
+			harga = find?.price?.basic ?? 0;
+		}
+
+		const forRiwayat = {
+			id_transaksi: id,
+			waktu: await nowStr(),
+			data: data.data_no,
+			kode: data.service,
+			servis: servis,
+			status: "pending",
+			catatan: "-",
+			saldo: 0,
+			harga: harga
+		};
+
+		let hasil;
+		try {
+			hasil = await getData(endpoint, dataSiap);
+			if (!hasil.result) {
+				forRiwayat.status = "gagal";
+				forRiwayat.catatan = hasil.message ?? "-";
+			} else {
+				const dataRespon = hasil.data ?? {};
+				forRiwayat.servis = dataRespon.service ?? servis;
+				forRiwayat.status = dataRespon.status ?? "pending";
+				forRiwayat.catatan = dataRespon.note ?? "-";
+				forRiwayat.saldo = dataRespon.balance ?? 0;
+				hasil.saldo = forRiwayat.saldo;
+			}
+		} catch (err) {
+			console.error("getData:", err);
+			forRiwayat.catatan = "Tidak ada respon dari provider";
+			hasil = { result: false, data: [], message: "Status transaksi belum pasti, cek riwayat" };
+		}
+
+		const keys = Object.keys(forRiwayat);
+		const lines = keys.join(", ");
+		const placeholder = keys.map((_, i) => `$${i + 1}`).join(", ");
+
+		try {
+			await poolDigital.query(`INSERT INTO riwayat_transaksi (${lines}) VALUES (${placeholder})`, Object.values(forRiwayat));
+		} catch (err) {
+			console.error("insert riwayat:", err, forRiwayat);
+		}
+
+		res.json(hasil);
+	} catch (err) {
+		console.error("beli_produk:", err);
+		res.status(500).json({ result: false, data: [], message: "Terjadi kesalahan server" });
+	}
 });
 
 
@@ -2316,6 +2434,7 @@ async function bulkInsert(cl, tabel, rows) {
 }
 
 async function syncSequence(client, tabel) {
+    tabel = tabel.toLowerCase();
     const kolom = await client.query(`
         SELECT column_name
         FROM information_schema.columns
@@ -2367,7 +2486,7 @@ class PostData {
 			const param = kolom.map((_, i) => `$${i + 1}`);
 			const query = `INSERT INTO ${tabel} (${kolom}) VALUES (${param})`;
 	
-			const db = tabelInvest.includes(tabel) ? poolInvest : pool;
+			const db = tabelInvest.includes(tabel) ? poolInvest : tabelDigital.includes(tabel) ? poolDigital : pool;
 			const client = await db.connect();
 			try {
 				await client.query("BEGIN");
@@ -2715,7 +2834,8 @@ class PostData {
 		const d = this.data;
 		const key = d.key ?? "";
 		const tabel = d.tabel ?? "";
-		const cl = d.pool.toLowerCase() === "pool" ? pool : poolInvest;
+		const mapPool = { pool, poolinvest: poolInvest, pooldigital: poolDigital };
+		const cl = mapPool[d.pool.toLowerCase()];
 		const data = d.data ?? [];
 		const client = await cl.connect();
 		
@@ -2915,7 +3035,7 @@ class PostData {
 				stat: "Gagal",
 				pesan: `Data ${n} kosong`
 			}, 400];
-			const cl = tabelInvest.includes(n.toLowerCase()) ? poolInvest : pool; 
+			const cl = tabelInvest.includes(n.toLowerCase()) ? poolInvest : tabelDigital.includes(n.toLowerCase()) ? poolDigital : pool; 
 			await bulkInsert(cl, n, data[n]);
 			await syncSequence(cl, n);
 			return [{
@@ -2932,7 +3052,7 @@ class PostData {
 			pesan: "Tabel diperlukan untuk melakukan backup"
 		}, 400];
 		try {
-			const p = tabelInvest.includes(n.toLowerCase()) ? poolInvest : pool;
+			const p = tabelInvest.includes(n.toLowerCase()) ? poolInvest : tabelDigital.includes(n.toLowerCase()) ? poolDigital : pool;
 			const { rows: data } = await p.query(`SELECT * FROM ${n}`);
 			const pathFile = path.join(folderBackup, "Database.json");
 			const cadangan = openJson(pathFile, {});
@@ -2952,15 +3072,18 @@ class PostData {
 			stat: "Gagal",
 			pesan: "Data backup tidak tersedia"
 		}, 400];
-		const dataInvest = {}, dataUtama = {};
+		const dataInvest = {}, dataUtama = {}, dataDigital = {};
 		for (const [key, value] of Object.entries(dataBackup)) {
 			const isInvest = tabelInvest.includes(key.toLowerCase());
+			const isDigital = tabelDigital.includes(key.toLowerCase());
 			if (isInvest) { dataInvest[key] = value; }
+			else if (isDigital) { dataDigital[key] = value; }
 			else { dataUtama[key] = value; }
 		}
 		
 		const client = await pool.connect();
 		const clientInvest = await poolInvest.connect();
+		const clientDigital = await poolDigital.connect();
 		try {
 			await client.query("BEGIN");
 			for (const [key, value] of Object.entries(dataUtama)) {
@@ -2974,8 +3097,15 @@ class PostData {
 				await bulkInsert(clientInvest, key, value);
 				await syncSequence(clientInvest, key);
 			}
+			await clientDigital.query("BEGIN");
+			for (const [key, value] of Object.entries(dataDigital)) {
+				await clientDigital.query(`DELETE FROM ${key}`);
+				await bulkInsert(clientDigital, key, value);
+				await syncSequence(clientDigital, key);
+			}
 			await client.query("COMMIT");
 			await clientInvest.query("COMMIT");
+			await clientDigital.query("COMMIT");
 			return [{
 				stat: "Berhasil",
 				pesan: "Seluruh data cadangan berhasil dipulihkan"
@@ -2983,15 +3113,16 @@ class PostData {
 		} catch (e) {
 			await client.query("ROLLBACK");
 			await clientInvest.query("ROLLBACK");
+			await clientDigital.query("ROLLBACK");
 			return errorReturn(e);
-		} finally { client.release(); clientInvest.release(); }
+		} finally { client.release(); clientInvest.release(); clientDigital.release(); }
 	}
 	
 	async backup_seluruh_data() {
 		try {
 			let data = {};
 			for (const tabel of existedTable) {
-				const p = tabelInvest.includes(tabel.toLowerCase()) ? poolInvest: pool;
+				const p = tabelInvest.includes(tabel.toLowerCase()) ? poolInvest: tabelDigital.includes(tabel.toLowerCase()) ? poolDigital : pool;
 				const { rows: dt } = await p.query(`SELECT * FROM ${tabel}`);
 				data[tabel] = dt;
 			}
@@ -4930,14 +5061,19 @@ class PostData {
 			}, 400];
 		}
 		try {
-			const { rows: [exist] } = await pool.query(`SELECT 1 FROM ${tabel} LIMIT 1`);
+			const t = tabel.toLowerCase();
+			const cl = tabelInvest.includes(t) ?
+				poolInvest : tabelDigital.includes(t) ?
+				poolDigital : pool;
+				
+			const { rows: [exist] } = await cl.query(`SELECT 1 FROM ${tabel} LIMIT 1`);
 			if (!exist) {
 				return [{
 					stat: "Gagal",
 					pesan: `Tabel ${tabel.replaceAll("_", " ")} kosong`
 				}, 400];
 			}
-			await pool.query(`DELETE FROM ${tabel}`);
+			await cl.query(`DELETE FROM ${tabel}`);
 			return [{
 				stat: "Berhasil",
 				pesan: `Seluruh data dalam tabel ${tabel.replaceAll("_", " ")} telah dihapus`
@@ -5553,7 +5689,6 @@ const cadang = async () => {
 setInterval(cekStokProduk, 120000);
 setInterval(cekGajian, 300000);
 setInterval(cadang, 3600000);
-cadang();
 
 const { columns, rows } = process.stdout;
 const PORT = 3000;
@@ -5566,6 +5701,8 @@ app.listen(PORT, "0.0.0.0", async () => {
 	await init.setupDatabase();
 	await init.createTables();
 	await init.createTablesInvest();
+	await init.createTablesDigital();
+	await cadang();
 console.log(`
 ${garis}
 ${c.bold}${c.green} ✔ SERVER BERHASIL DIJALANKAN${c.reset}

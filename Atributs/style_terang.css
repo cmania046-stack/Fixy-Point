@@ -58,6 +58,7 @@
 	--radius: 10px;
 	--radius-lg: 13px;
 	--atas-h: 64px;
+	--bayang: 0 4px 16px rgba(15,30,60,.08);
 
 	--font: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	--font-display: 'Inter', system-ui, sans-serif;
@@ -218,9 +219,9 @@ textarea::placeholder {
 	max-width: 100%;
 	margin: 0;
 	background: var(--surface);
-	padding: clamp(10px, 2.5vw, 28px);
 	border: 1px solid var(--border);
-	border-radius: var(--radius);
+	border-radius: var(--radius-lg);
+	padding: clamp(10px, 2.5vw, 28px);
 }
 
 #kiri {
