@@ -925,7 +925,7 @@ class ProdukDigital {
 		
 		pembuatButtonGambar(this.nav, [
 			["btn", "Beranda", () => this.tampilkanUtama(), "Pictures/home(1).png"],
-			["btn", "Riwayat", () => {}, "Pictures/file.png"],
+			["btn", "Riwayat", () => riwayat.setup(), "Pictures/file.png"],
 			["btn", "Pengaturan", () => this.pengaturan(), "Pictures/setting(1).png"]
 		]);
 		
@@ -1008,7 +1008,83 @@ class ProdukDigital {
 	}
 }
 
+class Riwayat {
+	constructor() {
+		this.riwayat = [];
+		this.dataAktif = [];
+		this.tampil = 50;
+		this.sudahTampil = 0;
+	}
+	
+	tampilkan() {
+		this.tabel.querySelectorAll("td").forEach(i => i.parentElement.remove());
+		for (const i of this.dataAktif) {
+			let teks = html``;
+			let color;
+			if (i.status.toLowerCase() === "gagal") color = "red";
+			for (const j of this.keys) {
+				const val = ["saldo", "harga"].includes(j.toLowerCase()) ? formatMataUang(i[j]) : String(i[j]);
+				teks += `<td style="color: ${color};">${val}</td>`;
+			}
+			const tr = document.createElement("tr");
+			tr.innerHTML = teks;
+			this.tabel.appendChild(tr);
+		}
+	}
+	
+	showInfo() {
+		this.infoLabel.textContent = `Menampilkan ${this.dataAktif.length} dari ${this.riwayat.length} dari data terbaru.`;
+	}
+	
+	prevAndNext(opr = "+") {
+		const total = this.riwayat.length;
+		const maxPage = Math.ceil(total / this.tampil);
+		let page = Math.ceil(this.sudahTampil / this.tampil);
+		page = opr === "+" ? page + 1 : page - 1;
+		if (page < 1 || page > maxPage) return;
+	
+		const start = (page - 1) * this.tampil;
+		this.dataAktif = this.riwayat.slice(start, start + this.tampil);
+		this.sudahTampil = start + this.dataAktif.length;
+		this.showInfo();
+		this.tampilkan();
+	}
+	
+	async setup() {
+		this.sudahTampil = 0;
+		[...document.getElementById("nav").children]
+			.forEach((btn, i) => { btn.classList.toggle("aktif", i === 1); });
+		const legend = document.getElementById("legend");
+		this.infoLabel = document.getElementById("info");
+		const frame = document.getElementById("frame-produk");
+		frame.innerHTML = "";
+		legend.textContent = "Riwayat transaksi";
+		this.infoLabel.textContent = "Lihat riwayat transaksi yang tersimpan dalam database lokal.";
+		this.riwayat = await getData("riwayat_transaksi");
+		const atas = makeParent("container-horizontal", frame);
+		polos(atas);
+		const cari = entryMaker("Masukkan id transaksi...", "text", "Pictures/cari.png", atas);
+		const comboStatus = pembuatCombo(atas, "- Pilih status -", [...new Set(this.riwayat.map(p => capitalize(p.status)))]);
+		
+		const pr = makeParent("container", frame);
+		this.keys = Object.keys(this.riwayat[0] ?? {}).filter(p => !["id", "created_at"].includes(p.toLowerCase()));
+		this.tabel = headerMaker(pr, this.keys);
+		const bwh = makeParent("container-horizontal", frame); polos(bwh);
+		pembuatButton(bwh, [
+			["btn", "Sebelumnya", null],
+			["btn", "Berikutnya", null]
+		]);
+		[...bwh.children].forEach(c => {
+			c.style.width = "auto";
+			c.style.minWidth = "0";
+			c.style.flex = "1 1 0";
+		});
+		this.prevAndNext("+");
+	}
+}
+
 const digital = new ProdukDigital();
+const riwayat = new Riwayat();
 
 // tutup jendela / dropdown saat klik di luar
 let modalTerbukaSaatIni = false;

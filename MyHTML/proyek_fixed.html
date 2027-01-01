@@ -6,6 +6,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   
   <title>Dashboard pos</title>
+  <script>let url = location.origin + "/";</script>
+  <script src="helper_function.js"></script>
+  <script src="dashboard.js"></script>
+  <script src="chart.js"></script>
+  <script src="string-math.min.js"></script>
+  <script src="eruda.js">eruda.init();</script>
+  <link rel="stylesheet" href="style_terang.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="logo-192.png">
+  <link rel="icon" href="logo-192.png">
+  
   <script>
     let url = location.origin + "/";
 	const temaWeb = localStorage.getItem("tema") ?? "terang";
@@ -115,7 +126,6 @@
 		<div class="atas-tengah hidden" id="ateng"></div>
 		<div class="tengah" id="tgh"></div>
 		<div class="bawah" id="bwh">
-			<img id="tema" alt="Tema" style="width: 25px; height: 25px; display: block">
 			<img id="imgType" alt="Cetak" style="width: 25px; height: 25px; display: block">
 			<img alt="" id="kalk" style="width: 25px; height: 25px; display: block">
 		</div>
@@ -143,7 +153,6 @@
 	<button class="btn" onclick="tutupScanner()">Tutup scanner</button>
 </div>
   
-<script src="helper_function.js"></script>
 <script>
 
 const rootStyle = getComputedStyle(document.documentElement);
@@ -159,11 +168,6 @@ type.onclick = async () => { await cek("command database", () => command.setup()
 const kalk = document.getElementById("kalk");
 kalk.src = "Pictures/kalkulator.png";
 kalk.onclick = () => kalkulator.setup();
-
-const gambarTema = document.getElementById("tema");
-const tm = localStorage.getItem("tema") ?? "terang";
-if (tm.toLowerCase() === "gelap") { gambarTema.src = "Pictures/gelap.png"; }
-else { gambarTema.src = "Pictures/terang.png"; }
 
 function hideLoad() { document.querySelector(".load-container").style.display = "none"; }
 function tabelGulir(parent, tabel) {
@@ -437,55 +441,6 @@ async function generateBarcode(parent, id, nama) {
 function cetakBarcode(gambar){
 	document.getElementById("brc").src = gambar;
 	cetak("#barcode");
-}
-
-function grafikMaker(parent, jdl, subjdl, lbls, lbl, data) {
-	const wadah = document.createElement("div");
-	wadah.className = "container";
-	const judul = document.createElement("h3");
-	judul.className = "teks";
-	judul.textContent = jdl;
-	const subjudul = document.createElement("p");
-	subjudul.className = "biasa";
-	subjudul.textContent = subjdl;
-	const subparent = document.createElement("div");
-	subparent.className = "chart-wrap";
-	const canvas = document.createElement("canvas");
-	subparent.appendChild(canvas);
-
-	new Chart(canvas, {
-			type: "bar",
-			data: {
-				labels: lbls,
-				datasets: [{
-						label: lbl,
-						data: data,
-						backgroundColor: primary,
-						borderRadius: 2,
-						maxBarThickness: 40
-				}]
-			},
-			options: {
-				responsive: true,
-				maintainAspectRatio: false,
-				plugins: {
-					legend: { display: false }
-				},
-				scales: {
-					y: {
-						beginAtZero: true,
-						grid: { color: primarySoft }
-					},
-					x: {
-						grid: { display: false }
-					}
-				}
-			}
-	})
-	for (const item of [judul, subjudul, subparent]) {
-		wadah.appendChild(item);
-	}
-	parent.appendChild(wadah);
 }
 
 function resetJudul(teks) {
@@ -892,119 +847,51 @@ class Pengguna {
 		const splitPath = path.split(/[\\/]+/)
 		const namaLama = splitPath.at(-1);
 		if (await modalShow(confirm, "Apakah Anda yakin ingin menghapus " + namaLama + "?")) {
-			const data = {
-				path: path
-			}
-			const hps = await postDataKedua("hapus_foto", data);
-			await message(hps);
-			pengguna.setup();
-		}
-	}
-	async gantiNamaFile(path) {
-		const splitPath = path.split(/[\\/]+/);
-		const namaLama = splitPath.at(-1);
-		const ekstensiFile = namaLama.split(".").at(-1);
-		const namaBaru = await modalShow("Nama baru", `Masukkan nama baru untuk ${namaLama} tanpa ekstensi file`, true);
-		if (namaBaru && namaLama) {
-			const data = {
-				nama_baru: namaBaru,
-				path_lama: path,
-				ekstensi: "." + ekstensiFile
-			}
-			if (await modalShow(confirm, "Data telah siap. Ganti nama file sekarang?")) {
-				const rename = await postDataKedua("ganti_nama_file", data);
-				await message(rename);
-				pengguna.setup();
-			}
-		}
-	}
-	async kelolaQr() {
-		this.bawah.innerHTML = "";
-		try {
-			const files = await fetch(url + "get_files/folder_foto");
-			const filesQr = await files.json()
-			const main = makeParent("container");
-			main.style.display = "grid";
-			main.style.gridTemplateColumns = "repeat(3,1fr)";
-			this.bawah.appendChild(main);
-			
-			for (const path of filesQr){
-				const frame = makeParent("container");
-				const pathSplit = path.split(/[\\/]+/);
-				const namaFile = pathSplit.at(-1);
-				
-				const gambar = await takePictures(namaFile, "folder_foto");
-				const img = document.createElement("img");
-				img.className = "image";
-				img.loading = "lazy";
-				img.src = gambar;
-				
-				const labelNama = makeButton("btns", namaFile, null);
-				labelNama.style.alignSelf = "center";
-				for (const item of [img, labelNama]) { frame.appendChild(item) }
-				main.appendChild(frame);
-				
-				img.onclick = (e) => {
-					const prt = makeParent("dropdown-overlay");
-					prt.style.display = "flex";
-					prt.style.flexDirection = "column";
-					prt.style.left = `${e.pageX}px`;
-					prt.style.top = `${e.pageY}px`;
-					
-					pembuatButtonGambar(prt, [
-						["invisible-btn", "Ganti nama", () => this.gantiNamaFile(path), "Pictures/edit.png"],
-						["invisible-btn", "Hapus", () => this.hapusFile(path), "Pictures/hapus.png"]
-					]);
-					document.body.appendChild(prt);
-				}
-			}
-		} catch (e) {
-			await modalShow(error, e);
+			if (await message(await postDataKedua("hapus_foto", { path: path }))) pengguna.setup();
 		}
 	}
 	
-	async simpanQrPembayaran() {
-		const bank = this.entriesQrBaru.bank.value.trim();
-		const nama = this.entriesQrBaru.nama.value.trim();
-		const norek = this.entriesQrBaru.norek.value.trim();
-		const foto = this.pilih.files[0];
-		if (![bank, nama, norek, foto].every(Boolean)) {
-			await modalShow(gagal, "Data tidak lengkap");
-			return;
-		}
-		if (await modalShow(confirm, "Tambahkan data pembayaran " + nama + " " + bank + " sekarang?")) {
-			const data = {bank: bank, nama: nama, norek: norek};
-			const formData = new FormData();
-			formData.append("data_json", new Blob([JSON.stringify(data)], { type: "application/json" }));
-			formData.append("data_qr", foto, bank + nama + ".jpeg");
-
-			try {
-				const res = await fetch(url + "upload_pembayaran", {
-						method: "POST",
-						body: formData,
-				});
-				const hasil = await res.json();
-				await modalShow(hasil.stat, hasil.pesan);
-				this.kelolaMediaBayar();
-			} catch (er) {
-				await modalShow(error, er);
-			}
+	async kelolaQr() {
+		this.bawah.innerHTML = "";
+		const field = pembuatField(this.bawah, "Kumpulan QR dan foto profil");
+		const files = await getDt("get_files/folder_foto");
+		makeLabel(`Menampilkan ${files.length} foto. Klik pada gambar untuk opsi lebih lanjut!`, "biasa", field);
+		const prt = makeParent("kisi", field);
+		
+		for (const path of files) {
+			const frame = makeParent("container", prt);
+			const ps = path.split(/[\\/]+/);
+			const gambar = await takePictures(ps.at(-1), "folder_foto");
+			const img = document.createElement("img");
+			img.src = gambar;
+			img.className = "image";
+			img.loading = "lazy";
+			img.style.border = "none";
+			frame.appendChild(img);
+			const labelName = makeButton("btn", ps.at(-1), ()=>{}, null, frame);
+			labelName.style.color = "var(--text)";
+			labelName.style.background = "var(--surface)";
+			makeButton("btn btn-cancel", "Hapus", () => this.hapusFile(path), "Pictures/hapus.png", frame);
 		}
 	}
+	
 	mediaBayarBaru() {
 		const parent = pembuatJendela();
-		const judul = makeButton("invisible-btn", "MEDIA PEMBAYARAN BARU", null, "Pictures/edit.png");
-		parent.appendChild(judul);
-		const entr = [
+		const field = pembuatField(parent, "Media pembayaran baru");
+		makeLabel("Masukkan data dengan benar. Data dan QR akan dipakai sebagai media pembayaran transaksi.", "biasa", field);
+		
+		this.entriesQrBaru = pembuatEntry(field, [
 			["nama", "Nama pemilik", "text"],
 			["bank", "Bank", "text"],
 			["norek", "Nomor rekening", "number"]
-		]
-		this.entriesQrBaru = pembuatEntry(parent, entr);
+		]);
+		
 		const pratinjau = document.createElement("img");
 		pratinjau.className = "image";
-		this.pilih = document.createElement("input");
-		this.pilih.type = "file";
+		pratinjau.style.border = "none";
+		field.appendChild(pratinjau);
+		
+		this.pilih = makeEntry("", "file", field);
 		this.pilih.onchange = function(e) {
 			const selected = e.target.files[0];
 			if (selected) {
@@ -1013,14 +900,36 @@ class Pengguna {
 				pratinjau.style.display = "block";
 			}
 		}
-		const btns = [
-			["btn", "Simpan", () => this.simpanQrPembayaran()]
-		]
-		for (const p of [pratinjau, this.pilih]) {
-			parent.appendChild(p);
+		const simpan = async () => {
+			const h = pecahObject(this.entriesQrBaru);
+			const foto = this.pilih.files[0];
+			if (![h.bank, h.nama, h.norek, foto].every(Boolean)) {
+				await modalShow(gagal, "Data tidak lengkap!");
+				return;
+			}
+			
+			if (await modalShow(confirm, `Tambahkan data pembayaran ${h.nama} - ${h.bank} sekarang?`)) {
+				const formData = new FormData();
+				formData.append("data_json", new Blob([JSON.stringify(h)], { type: "application/json" }));
+				formData.append("data_qr", foto, `${h.bank}${h.nama}.jpeg`);
+				showPopupLoading("Menambahkan data media bayar...");
+				try {
+					const res = await fetch(url + "upload_pembayaran", {
+							method: "POST",
+							body: formData,
+					});
+					const hasil = await res.json();
+					hidePopupLoading();
+					if (await message(hasil)) this.kelolaMediaBayar();
+				} catch (er) {
+					hidePopupLoading();
+					await modalShow(error, er);
+				}
+			}
 		}
-		pembuatButton(parent, btns);
+		makeButton("btn", "Simpan", () => simpan(), null, field);
 	}
+	
 	async hapusPembayaran(id, nama, bank) {
 		if (await modalShow(confirm, "Hapus rekening?", false)) {
 			const namaFile = bank + nama + ".jpeg";
@@ -1029,44 +938,36 @@ class Pengguna {
 			this.kelolaMediaBayar();
 		}
 	}
+	
 	async kelolaMediaBayar() {
 		this.bawah.innerHTML = "";
-		const atas = makeParent("container-horizontal");
+		const field = pembuatField(this.bawah, "Kelola media pembayaran");
+		makeLabel("Gambar QR code yang ditampilkan bukanlah hasil generate aplikasi ini. Pastikan untuk tidak menghapusnya secara sembarangan!", "biasa", field).style.color = "red";
+
+		const atas = makeParent("container-horizontal", field); polos(atas);
 		atas.style.justifyContent = "flex-end";
-
-		const bawah = makeParent("container");
-		bawah.style.display = "grid";
-		bawah.style.gridTemplateColumns = "repeat(3,1fr)";
-
-		const newQr = makeButton("btn", "Tambah", () => this.mediaBayarBaru(), "Pictures/add.png");
-		atas.appendChild(newQr);
-
+		const bawah = makeParent("kisi", field);
+		makeButton("btns", "Tambah", () => this.mediaBayarBaru(), "Pictures/add.png", atas);
+		
 		this.rekening = await getData("media_bayar");
-		this.rekening.forEach(async item => {
-				const parent = pembuatField(bawah, item.nama_pemilik.toUpperCase());
-				const lbls = [
-					["BANK: " + item.bank, "teks"],
-					["NOMOR REKENING: " + item.nomor_rekening, "teks"]
-				]
-				for (const data of lbls) {
-					const [teks, style] = data;
-					const label = makeLabel(teks, style);
-					parent.appendChild(label);
-				}
-				const pict = await takePictures(item.bank + item.nama_pemilik + ".jpeg", "folder_pembayaran");
-				const gambar = document.createElement("img");
-				gambar.src = pict;
-				gambar.className = "image";
-				gambar.loading = "lazy";
-				parent.appendChild(gambar);
-
-				const hapus = makeButton("btn btn-cancel", "Hapus", () => this.hapusPembayaran(item.id, item.nama_pemilik, item.bank));
-				parent.appendChild(hapus);
-		})
-		for (const k of [atas, bawah]) {
-			this.bawah.appendChild(k);
+		for (const item of this.rekening) {
+			const parent = makeParent("container", bawah);
+			const gambar = await takePictures(item.bank + item.nama_pemilik + ".jpeg", "folder_pembayaran");
+			const img = document.createElement("img");
+			img.className = "image";
+			img.loading = "lazy";
+			img.style.border = "none";
+			img.src = gambar;
+			parent.appendChild(img);
+			for (const [k,v] of [
+				[`NAMA PEMILIK: ${item.nama_pemilik}`, "teks"],
+				[`BANK: ${item.bank}`, "biasa"],
+				[`NOMOR REKENING: ${item.nomor_rekening}`, "biasa"]
+			]) makeLabel(k, v, parent);
+			makeButton("btn btn-cancel", "Hapus", () => this.hapusPembayaran(item.id, item.nama_pemilik, item.bank), "Pictures/hapus.png", parent);
 		}
 	}
+	
 	async setProfil() {
 		this.permintaan = await getDt("permintaan_pendaftaran_user");
 		try {
@@ -1156,326 +1057,6 @@ function hitungPotonganTingkat(harga, min, hargaTingkat, status = 0, persen = 0)
 function showPopup() {
 	if (kunciKiri) return;
 	document.getElementById("kiri").classList.toggle("hidden");
-}
-
-class Dashboard {
-	constructor() {
-		this.periode = "hari_ini";
-		this.token = 0;
-		this.d = {};
-		this.a = {};
-		this.setup = this.setup.bind(this);
-	}
-
-	// ---------- helper ----------
-	angka(v) { return Number(v) || 0; }
-	rupiah(v) { return formatMataUang(Math.round(this.angka(v))); }
-	labelPeriode() { return this.periode.replace(/_/g, " "); }
-
-	isiGrid(field, daftar) {
-		const grid = makeParent("container");
-		grid.style.display = "grid";
-		grid.style.gridTemplateColumns = "repeat(3,1fr)";
-		for (const [teks, nilai] of daftar) {
-			for (const el of [makeLabel(teks, "biasa"), makeLabel(":", "biasa"), makeLabel(nilai, "biasa")]) {
-				grid.appendChild(el);
-			}
-		}
-		field.appendChild(grid);
-	}
-
-	tabelDari(parent, head, rows) {
-		const tabel = makeTable("<tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>");
-		for (const r of rows) {
-			const tr = document.createElement("tr");
-			tr.innerHTML = r.map(c => `<td>${c}</td>`).join("");
-			tabel.appendChild(tr);
-		}
-		parent.appendChild(tabel);
-	}
-
-	// ---------- persiapan ----------
-	siapkanHalaman() {
-		resetPop();
-		this.tengah = document.getElementById("tgh");
-		this.tengah.innerHTML = "";
-		this.induk = makeParent("frame");
-		this.induk.style.gap = "10px";
-		
-		this.tengah.appendChild(this.induk);
-		
-		const bar = makeParent("container-horizontal");
-		this.frameOpr = makeParent("container");
-		this.frameKtgr = makeParent("container");
-		this.lastTrx = makeParent("container");
-		this.last = makeParent("container")
-		for (const item of [bar, this.induk, this.frameOpr, this.frameKtgr, this.lastTrx, this.last]) { this.tengah.appendChild(item); }
-		pembuatButtonGambar(bar, [
-			["invisible-btn", "Hari ini", () => this.setup("hari_ini"), "Pictures/day.png"],
-			["invisible-btn", "Minggu ini", () => this.setup("minggu_ini"), "Pictures/week.png"],
-			["invisible-btn", "Bulan ini", () => this.setup("bulan_ini"), "Pictures/month.png"]
-		]);
-		
-		//document.getElementById("bwh").innerHTML = "";
-		resetJudul("Dashboard");
-		document.getElementById("sapa").innerHTML = `<img src="${url}Pictures/wave.gif" alt="Halo..." class="icon-halo"> Halo, ${user}`;
-		this.tengah.querySelectorAll(".field").forEach(item => {
-			item.style.height = "100%";
-		});
-	}
-
-	async muatData() {
-		const filter = encodeURIComponent(JSON.stringify({opr: "semua operator", prd: this.labelPeriode()}));
-		const [jual, uang, produk, transaksi, kewajiban, pengeluaran, cadangan, pesanan, daftar] = await Promise.all([
-			getDt(`get_data_sold_out_today/${this.periode}`),
-			getDt("get_keuangan"),
-			getData("produk"),
-			getDt("filter_riwayat_penjualan/" + filter),
-			getData("kewajiban"),
-			getData("Pengeluaran"),
-			getData("cadangan_keranjang"),
-			getData("permintaan"),
-			getDt("permintaan_pendaftaran_user")
-		]);
-		this.d = {
-			jual, uang, cadangan, pesanan, daftar,
-			produk: produk ?? [],
-			transaksi: transaksi ?? [],
-			kewajiban: kewajiban ?? [],
-			pengeluaran: pengeluaran ?? []
-		};
-	}
-
-	analisis() {
-		const kategoriById = Object.fromEntries(this.d.produk.map(p => [p.id_produk, p.kategori || "Tanpa kategori"]));
-		const opr = {};
-		const kat = {};
-		const info = {pajak: 0, diskon: 0, tingkat: 0, hpp: 0};
-
-		for (const t of this.d.transaksi) {
-			const nama = t.operator || "-";
-			opr[nama] ??= {nama: nama, transaksi: 0, total: 0, laba: 0};
-			opr[nama].transaksi += 1;
-			opr[nama].total += this.angka(t.total);
-			opr[nama].laba += this.angka(t.total_laba);
-			info.pajak += this.angka(t.kena_pajak);
-
-			let belanja = [];
-			try { belanja = JSON.parse(t.data_belanja); } catch { belanja = []; }
-			for (const i of belanja) {
-				info.diskon += this.angka(i.potongan_diskon);
-				info.tingkat += this.angka(i.potongan_tingkat);
-				info.hpp += this.angka(i.subtotal_modal);
-				const k = kategoriById[i.id] || "Tanpa kategori";
-				kat[k] ??= {nama: k, terjual: 0, total: 0, laba: 0};
-				kat[k].terjual += this.angka(i.qty_asli);
-				kat[k].total += this.angka(i.subtotal_jual);
-				kat[k].laba += this.angka(i.laba);
-			}
-		}
-		this.a = {info, operator: Object.values(opr), kategori: Object.values(kat)};
-	}
-
-	// ---------- bagian tampilan ----------
-	tampilkanPenjualan() {
-		const j = this.d.jual;
-		if (!j) return;
-		const total = this.angka(j.total);
-		const laba = this.angka(j.laba);
-		const jumlah = this.angka(j.jumlah);
-		const margin = total > 0 ? (laba / total * 100).toFixed(1) : "0";
-		const rata = jumlah > 0 ? total / jumlah : 0;
-		const i = this.a.info;
-
-		const field = pembuatField(this.induk, `Penjualan ${this.labelPeriode()}`);
-		this.isiGrid(field, [
-			["Pemasukan", this.rupiah(total)],
-			["Keuntungan", this.rupiah(laba)],
-			["Margin keuntungan", margin + "%"],
-			["Jumlah transaksi", formatUnit(jumlah, "kali")],
-			["Rata-rata per transaksi", this.rupiah(rata)],
-			["Produk terjual", formatUnit(j.terjual, "unit")],
-			["Harga pokok penjualan", this.rupiah(i.hpp)],
-			["Potongan diskon", this.rupiah(i.diskon)],
-			["Potongan tingkat", this.rupiah(i.tingkat)],
-			["Kena pajak", this.rupiah(i.pajak)]
-		]);
-	}
-
-	tampilkanKeuangan() {
-		const u = this.d.uang;
-		if (!u) return;
-		const kas = this.angka(u.kas);
-		const persediaan = this.angka(u.persediaan);
-		const asetLain = this.angka(u.aset_lain);
-		const modal = this.angka(u.modal);
-		const pendapatan = this.angka(u.pendapatan);
-		const hpp = this.angka(u.hpp);
-		const beban = this.angka(u.beban);
-		const pengambilan = this.angka(u.pengambilan);
-		const kewajiban = this.d.kewajiban.reduce((s, b) => s + this.angka(b.nilai), 0);
-		const labaBersih = pendapatan - hpp - beban;
-		const ekuitas = modal + labaBersih - pengambilan;
-
-		const field = pembuatField(this.induk, "Kondisi keuangan");
-		this.isiGrid(field, [
-			["Saldo kas", this.rupiah(kas)],
-			["Nilai persediaan", this.rupiah(persediaan)],
-			["Nilai aset lain", this.rupiah(asetLain)],
-			["Total aset", this.rupiah(kas + persediaan + asetLain)],
-			["Total kewajiban", this.rupiah(kewajiban)],
-			["Ekuitas", this.rupiah(ekuitas)],
-			["Pendapatan usaha", this.rupiah(pendapatan)],
-			["Beban", this.rupiah(beban)],
-			["Laba bersih", this.rupiah(labaBersih)],
-			["Pengambilan pemilik", this.rupiah(pengambilan)]
-		]);
-	}
-
-	tampilkanPeringatan() {
-		const hariIni = new Date();
-		hariIni.setHours(0, 0, 0, 0);
-		const habis = [];
-		const menipis = [];
-		const kadaluarsa = [];
-
-		for (const p of this.d.produk) {
-			const stok = this.angka(p.jumlah);
-			const min = this.angka(p.stok_minimum);
-			if (stok <= 0) {
-				habis.push(p);
-			} else if (stok <= min) {
-				menipis.push(p);
-			}
-			if (stok > 0 && p.kadaluarsa) {
-				const tgl = new Date(p.kadaluarsa);
-				if (!isNaN(tgl)) {
-					const sisa = Math.floor((tgl - hariIni) / 86400000);
-					if (sisa <= 30) kadaluarsa.push({p: p, sisa: sisa});
-				}
-			}
-		}
-		kadaluarsa.sort((a, b) => a.sisa - b.sisa);
-		menipis.sort((a, b) => a.jumlah - b.jumlah);
-
-		const field = pembuatField(this.induk, "Peringatan stok");
-		this.isiGrid(field, [
-			["Total jenis produk", formatUnit(this.d.produk.length, "produk")],
-			["Stok habis", formatUnit(habis.length, "produk")],
-			["Stok menipis", formatUnit(menipis.length, "produk")],
-			["Kadaluarsa ≤ 30 hari", formatUnit(kadaluarsa.length, "produk")]
-		]);
-
-		if (habis.length) {
-			this.tabelDari(field, ["Stok habis", "Kategori"], habis.map(p => [p.nama, p.kategori ?? "-"]));
-		}
-		if (menipis.length) {
-			this.tabelDari(field, ["Stok menipis", "Stok", "Minimum"],
-				menipis.map(p => [p.nama, `${p.jumlah} ${p.satuan_jual ?? ""}`, p.stok_minimum]));
-		}
-		if (kadaluarsa.length) {
-			this.tabelDari(field, ["Hampir kadaluarsa", "Tanggal", "Sisa"],
-				kadaluarsa.map(({p, sisa}) => [
-					p.nama,
-					p.kadaluarsa,
-					sisa < 0 ? `Lewat ${-sisa} hari` : `${sisa} hari lagi`
-				]));
-		}
-	}
-
-	tampilkanOperasional() {
-		const cadangan = Array.isArray(this.d.cadangan) ? this.d.cadangan.length : 0;
-		const pesanan = Array.isArray(this.d.pesanan)
-			? this.d.pesanan.filter(p => String(p.jenis).toLowerCase() === "pesanan pembeli").length : 0;
-		const daftar = Array.isArray(this.d.daftar) ? this.d.daftar.length : 0;
-
-		const field = pembuatField(this.induk, "Operasional");
-		this.isiGrid(field, [
-			["Cadangan transaksi", formatUnit(cadangan, "transaksi")],
-			["Pesanan pembeli", formatUnit(pesanan, "pesanan")],
-			["Permintaan daftar user", formatUnit(daftar, "permintaan")]
-		]);
-	}
-
-	tampilkanOperator() {
-		const data = [...this.a.operator].sort((a, b) => b.total - a.total);
-		if (!data.length) return;
-		const field = pembuatField(this.frameOpr, `Kinerja operator ${this.labelPeriode()}`);
-		this.tabelDari(field, ["Operator", "Transaksi", "Total", "Laba"],
-			data.map(o => [o.nama, o.transaksi, this.rupiah(o.total), this.rupiah(o.laba)]));
-		grafikMaker(this.frameOpr, "OPERATOR", "Total penjualan per operator",
-			data.map(o => o.nama), "Total penjualan", data.map(o => Math.round(o.total)));
-	}
-
-	tampilkanKategori() {
-		const data = [...this.a.kategori].sort((a, b) => b.total - a.total);
-		if (!data.length) return;
-		const field = pembuatField(this.frameKtgr, `Penjualan per kategori ${this.labelPeriode()}`);
-		this.tabelDari(field, ["Kategori", "Terjual", "Total", "Laba"],
-			data.map(k => [k.nama, formatUnit(k.terjual, "unit"), this.rupiah(k.total), this.rupiah(k.laba)]));
-		grafikMaker(this.frameKtgr, "KATEGORI", "Kontribusi omset per kategori",
-			data.map(k => k.nama), "Total pemasukan", data.map(k => Math.round(k.total)));
-	}
-
-	tampilkanProdukTerlaris() {
-		const dt = this.d.jual?.data ?? [];
-		if (!dt.length) return;
-		const urut = [...dt].sort((a, b) => b.terjual - a.terjual);
-		const top = urut.slice(0, 5);
-		grafikMaker(this.lastTrx, "PRODUK TERLARIS", `5 produk terjual terbanyak ${this.labelPeriode()}`,
-			top.map(p => p.nama), "Terjual", top.map(p => p.terjual));
-
-		const field = pembuatField(this.last, "Semua produk terjual");
-		this.tabelDari(field, ["No", "Nama produk", "Terjual", "Total", "Laba"],
-			urut.map((p, i) => [i + 1, p.nama, formatUnit(p.terjual, "unit"), this.rupiah(p.total), this.rupiah(p.laba)]));
-	}
-
-	tampilkanTransaksiTerakhir() {
-		const data = [...this.d.transaksi].sort((a, b) => this.angka(b.id) - this.angka(a.id)).slice(0, 5);
-		if (!data.length) return;
-		const field = pembuatField(this.last, "Transaksi terakhir");
-		this.tabelDari(field, ["Waktu", "Operator", "Total"],
-			data.map(t => [t.waktu, t.operator, this.rupiah(t.total)]));
-	}
-
-	tampilkanPengeluaran() {
-		const map = {};
-		let total = 0;
-		for (const p of this.d.pengeluaran) {
-			const k = p.kategori || "Lainnya";
-			map[k] = (map[k] || 0) + this.angka(p.total);
-			total += this.angka(p.total);
-		}
-		const data = Object.entries(map).sort((a, b) => b[1] - a[1]);
-		if (!data.length) return;
-		const field = pembuatField(this.last, "Pengeluaran tercatat");
-		this.isiGrid(field, [
-			["Total pengeluaran", this.rupiah(total)],
-			["Jumlah catatan", formatUnit(this.d.pengeluaran.length, "catatan")]
-		]);
-		this.tabelDari(field, ["Kategori", "Total"], data.map(([k, v]) => [k, this.rupiah(v)]));
-		grafikMaker(this.tengah, "PENGELUARAN", "Total pengeluaran per kategori",
-			data.map(([k]) => k), "Pengeluaran", data.map(([, v]) => Math.round(v)));
-	}
-
-	// ---------- alur utama ----------
-	async setup(periode = "hari_ini") {
-		const id = ++this.token;
-		this.periode = periode;
-		this.siapkanHalaman();
-		await this.muatData();
-		if (id !== this.token) return; // user sudah pindah periode/halaman
-		this.analisis();
-		this.tampilkanPenjualan();
-		this.tampilkanKeuangan();
-		this.tampilkanPeringatan();
-		this.tampilkanOperasional();
-		this.tampilkanOperator();
-		this.tampilkanKategori();
-		this.tampilkanProdukTerlaris();
-		this.tampilkanTransaksiTerakhir();
-		this.tampilkanPengeluaran();
-	}
 }
 
 class Pemilik {
@@ -4635,36 +4216,22 @@ class Lainnya {
 		const dtTabel = await getDt("tabel_tabel");
 		if (kosong(dtTabel)) { makeLabel("Daftar tabel tidak tersedia. Harap periksa database!", "biasa", db).style.color = "red"; }
 		else {
-			makeLabel("Tabel utama", "teks", db);
-			const pUtama = makeParent("kisi", db);
-			for (const item of dtTabel.tabel_utama) {
-				const btn = makeButton("invisible-btn", capitalize(item.replaceAll("_", " ")), null, "Pictures/db.png", pUtama);
-				btn.onclick = (e) => {
-					const p = makeFlyParent(e);
-					pembuatButtonGambar(p, [
-						["invisible-btn", "Backup", () => this.backupTable(item), "Pictures/backup_file.png"],
-						["invisible-btn", "Pulihkan", () => this.pulihkanTable(item), "Pictures/download.png"],
-						["invisible-btn", "Unduh sebagai excel", () => this.downloadAs(item), "Pictures/xls-file.png"]
-					]);
+			for (const [key, value] of Object.entries(dtTabel)) {
+				makeLabel(capitalize(key.replaceAll("_"," ")), "teks", db);
+				const parent = makeParent("kisi", db);
+				for (const item of value) {
+					const btn = makeButton("invisible-btn", capitalize(item.replaceAll("_", " ")), null, "Pictures/db.png", parent);
+					btn.onclick = (e) => {
+						const p = makeFlyParent(e);
+						pembuatButtonGambar(p, [
+							["invisible-btn", "Backup", () => this.backupTable(item), "Pictures/backup_file.png"],
+							["invisible-btn", "Pulihkan", () => this.pulihkanTable(item), "Pictures/download.png"],
+							["invisible-btn", "Unduh sebagai excel", () => this.downloadAs(item), "Pictures/xls-file.png"]
+						]);
+					}
 				}
-			}
-			
-			makeLabel("Tabel investasi & saham", "teks", db);
-			const pSaham = makeParent("kisi", db);
-			for (const item of dtTabel.tabel_invest) {
-				const btn = makeButton("invisible-btn", capitalize(item.replaceAll("_", " ")), null, "Pictures/db.png", pSaham);
-				btn.onclick = (e) => {
-					const p = makeFlyParent(e);
-					pembuatButtonGambar(p, [
-						["invisible-btn", "Backup", () => this.backupTable(item), "Pictures/backup_file.png"],
-						["invisible-btn", "Pulihkan", () => this.pulihkanTable(item), "Pictures/download.png"],
-						["invisible-btn", "Unduh sebagai excel", () => this.downloadAs(item), "Pictures/xls-file.png"]
-					]);
-				}
-			}
-			for (const i of [pUtama, pSaham]) {
-				i.style.padding = "10px";
-				i.style.background = "var(--surface)";
+				parent.style.background = "var(--surface)";
+				parent.style.padding = "10px";
 			}
 		}
 	}
@@ -4941,7 +4508,8 @@ class LaporanPenjualan {
 			`${aspek} dan ${b}`,
 			dt.map(p => p[aspek]),
 			`Laporan ${aspek}`,
-			dt.map(p => p[c])
+			dt.map(p => p[c]),
+			"y"
 		);
 	}
 	
@@ -5653,19 +5221,9 @@ class CommandPrompt {
 		this.result = null;
 	}
 	
-	async getAllPaths(){
-		const data = await getDt("multi_endp/path");
-		this.result = data.data;
-		this.showUp();
-	}
-	async getAllFiles(){
-		const data = await getDt("multi_endp/file");
-		this.result = data.data;
-		this.showUp();
-	}
-	async getAllFolders(){
-		const data = await getDt("multi_endp/folder");
-		this.result = data.data;
+	async getPaths(type) {
+		const data = await getDt(`multi_endp/${type}`);
+		this.result = data?.data ?? [];
 		this.showUp();
 	}
 	
@@ -5676,12 +5234,11 @@ class CommandPrompt {
 			str += `${i+1}. ${key}\n`;
 		});
 		mainkanBeep();
-		this.qad.data.value = str;
+		this.hasil.value = str;
 	}
 	
 	async submitCommand(qad){
-		const q = qad.query.value.trim();
-		const d = qad.data.value.trim();
+		const q = this.text.value.trim();
 		if (!q) return;
 		if (q.startsWith(".")) {
 			const teks = q.replace(/^\./, "").toLowerCase();
@@ -5691,7 +5248,7 @@ class CommandPrompt {
 				const dua = bagi[1];
 				this.map[satu][dua]();
 			} else {
-				this.qad.data.value = "Unknown command";
+				this.hasil.value = "Unknown command";
 			}
 		} else if (q.startsWith("//")) {
 			const cmd = q.replace("//","").split(" ");
@@ -5700,13 +5257,15 @@ class CommandPrompt {
 			this.map[real](value);
 			
 		} else {
-			const dataHasil = {
-				query: q,
-				data: d
-			}
-			const hasil = await postDataKedua("query_handler", dataHasil);
-			if (hasil){
-				qad.data.value = hasil.pesan;
+			const db = this.atas.querySelector("input:checked")?.value;
+			const dataKirim = { database: db, query: q }
+			const hasil = await postDataKedua("query_handler", dataKirim);
+			if (hasil) {
+				const pesan = JSON.parse(hasil.pesan);
+				const totalKey = Object.keys(pesan[0] ?? {}).length * pesan.length;
+				if (totalKey > 0) this.hasil.rows = totalKey;
+				let val = hasil.stat + "\n" + hasil.pesan;
+				this.hasil.value = val;
 			}
 		}
 	}
@@ -5715,16 +5274,14 @@ class CommandPrompt {
 		const path = JSON.parse(this.result)[val];
 		const url = `open_file?path=${encodeURIComponent(path)}`;
 		if ([".jpeg", ".jpg", ".png", ".gif"].some(ext => path.endsWith(ext))){
-			makeWindow();
-			const parent = document.querySelector(".lc-content");
-			parent.innerHTML = "";
+			const parent = pembuatJendela();
 			const img = document.createElement("img");
 			img.className = "image";
 			img.src = url;
 			parent.appendChild(img);
 		} else {
 			const hasil = await getDt(url);
-			this.qad.data.value = hasil.hasil || "Terjadi kesalahan";
+			this.hasil.value = hasil.hasil || "Terjadi kesalahan!";
 		}
 	}
 	
@@ -5732,47 +5289,61 @@ class CommandPrompt {
 		const path = JSON.parse(this.result)[val];
 		const url = `delete_file?path=${encodeURIComponent(path)}`;
 		const hasil = await getDt(url);
-		this.qad.data.value = hasil.hasil || "Terjadi kesalahan";
+		this.hasil.value = hasil.hasil || "Terjadi kesalahan!";
 	}
 	
 	setup() {
 		if (kunciKiri) return;
 		this.map = {
 			all: {
-				paths: this.getAllPaths.bind(this),
-				files: this.getAllFiles.bind(this),
-				folders: this.getAllFolders.bind(this)
+				paths: this.getPaths.bind(this, "path"),
+				files: this.getPaths.bind(this, "file"),
+				folders: this.getPaths.bind(this, "folder")
 			},
 			open: this.open.bind(this),
-			"delete": this.deleteF.bind(this)
+			delete: this.deleteF.bind(this)
 		}
-		this.tengah = document.querySelector(".tengah");
-		this.tengah.innerHTML = "";
 		
-		const parent = makeParent("container");
-		parent.style.background = kiriBg;
-		this.tengah.appendChild(parent);
-			
-		const warning = makeButton("invisible-btn", "Hati-hati saat menulis query.", null, "Pictures/danger.png", parent);
-				
-		this.qad = pembuatTextArea(parent, [
-			["query", "Tulis query Anda disini...", ""],
-			["data", "Tulis data Anda disini...", ""]
+		const t = document.getElementById("tgh");
+		t.innerHTML = "";
+		const field = pembuatField(t, "Command editor");
+		makeLabel("Anda bisa langsung mengakses database dari sini.", "biasa", field);
+		makeButton("invisible-btn", "Harap berhati-hati saat menulis query", ()=>{}, "Pictures/danger.png", field).style.color = "red";
+		
+		this.atas = makeParent("container-horizontal", field);
+		let form = "";
+		for (const db of ["utama", "invest", "digital"]) {
+			form += `
+				<label class="teks">
+					<input type="radio" name="database" value="${db}">
+					${capitalize(db)}
+				</label>
+			`;
+		}
+		this.atas.innerHTML = form;
+		this.atas.querySelector("input").checked = true;
+		
+		makeLabel("Query", "teks", field);
+		this.text = document.createElement("textarea");
+		this.text.placeholder = "•••";
+		this.text.className = "entry";
+		this.text.style.fontFamily = "monospace";
+		this.text.rows = 10;
+		field.appendChild(this.text);
+		
+		const bawah = makeParent("container-horizontal", field);
+		bawah.style.justifyContent = "flex-end";
+		pembuatButton(bawah, [
+			["btns", "Hapus query", () => { this.text.value = ""; }],
+			["btn", "Submit", () => this.submitCommand()]
 		]);
-		const cont = makeParent("container-horizontal");
-		cont.style.overflow = "auto";
-		cont.style.background = "transparent";
-		cont.style.border = "none";
-		cont.style.flexWrap = "nowrap";
-		parent.appendChild(cont);
-		pembuatButtonGambar(cont, [
-			["btn", "Submit", () => this.submitCommand(this.qad), null],
-			["btns", "Hapus data", () => { this.qad.data.value = ""; }, "Pictures/hapus.png"],
-			["btns", "Hapus query", () => { this.qad.query.value = ""; }, "Pictures/hapus.png"]
-		]);
-		parent.querySelectorAll("textarea").forEach(ent => {
-			ent.style.fontFamily = "monospace";
-		});
+		makeLabel("Anda akan melihat hasil submit disini!", "teks", field);
+		this.hasil = document.createElement("textarea");
+		this.hasil.className = "entry";
+		this.hasil.rows = "10";
+		this.hasil.style.background = "transparent";
+		this.hasil.style.fontFamily = "monospace";
+		field.appendChild(this.hasil);
 	}
 }
 
@@ -6334,17 +5905,6 @@ async function cekIzin(izin) {
 	} else {
 		await modalShow(gagal, "Anda tidak diizinkan untuk membuka fitur ini!");
 		return false;
-	}
-}
-
-gambarTema.onclick = async () => {
-	const nowTheme = localStorage.getItem("tema") ?? "terang";
-	if (nowTheme.toLowerCase() === "terang") {
-		localStorage.setItem("tema", "gelap");
-		await modalShow(berhasil, "Tema telah diset ke gelap. Silahkan refresh untuk melihat perubahan");
-	} else {
-		localStorage.setItem("tema", "terang");
-		await modalShow(berhasil, "Tema telah diset ke terang. Silahkan refresh untuk melihat perubahan");
 	}
 }
 

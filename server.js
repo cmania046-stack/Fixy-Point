@@ -3476,47 +3476,18 @@ class PostData {
 
 	async query_handler() {
 		const d = this.data;
+		const query = d.query ?? "";
+		const db = d.database ?? "";
 		try {
-			const data = d.data ?? "";
-			if (data !== "") {
-				const splitData = data.split("\n");
-				if (splitData.length) {
-					const forSave = [];
-					for (const item of splitData) {
-						if (item.startsWith("int")) {
-							forSave.push(parseInt(item.replace("int","").trim()));
-						} else if (item.startsWith("float")) {
-							forSave.push(parseFloat(item.replace("float","").trim()));
-						} else if (item.startsWith("pass")) {
-							forSave.push(hashPass(item.replace("pass","").trim()));
-						} else { forSave.push(item.trim()); }
-					}
-					if ((d.query ?? "").startsWith("SELECT")) {
-						const { rows: dt } = await pool.query(d.query ?? "");
-						return [{
-							pesan: JSON.stringify(dt, null, 4)
-						}, 200];
-					} else {
-						await pool.query(d.query ?? "", forSave);
-					}
-				}
-			} else {
-				if ((d.query ?? "").startsWith("SELECT")) {
-					const { rows: dt } = await pool.query(d.query ?? "");
-					return [{
-						pesan: JSON.stringify(dt, null, 4)
-					}, 200];
-				} else {
-					await pool.query(d.query ?? "");
-				}
-			}
-			return [{
-				stat: "Berhasil",
-				pesan: "Done"
-			}, 200];
-		} catch (e) {
-			return errorReturn(e);
-		}
+			const mapCl = { utama: pool, invest: poolInvest, digital: poolDigital };
+			const cl = mapCl[db];
+			if (query.startsWith("SELECT")) {
+				const { rows: dt } = await cl.query(query);
+				if (kosong(dt)) return [{ stat: "Data tidak tersedia", pesan: "[]" }, 200];
+				return [{ stat: "Data tersedia", pesan: JSON.stringify(dt, null, 4) }, 200];
+			} else { await cl.query(query); }
+			return [{ stat: "Berhasil. Data diperbarui!", pesan: "[]" }, 200];
+		} catch (e) { return [{ stat: "Error 500: " + String(e), pesan: "[]" }, 500]; }
 	}
 
 	async tambah_saldo() {

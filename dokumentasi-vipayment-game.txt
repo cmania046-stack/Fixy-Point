@@ -1,0 +1,221 @@
+DOKUMENTASI API GAME VIPAYMENT (bahasa sederhana)
+
+=====================================
+DASAR
+=====================================
+
+URL (sama untuk semua permintaan):
+https://vip-reseller.co.id/api/game-feature
+
+Metode: POST
+
+Yang membedakan permintaan hanya isi "type".
+
+Selalu dikirim:
+  key  = API key kamu
+  sign = md5 dari API ID yang disambung langsung dengan API KEY
+
+Simpan key di server/backend. Jangan taruh di HTML atau aplikasi pembeli.
+
+Pola fetch (dipakai semua contoh di bawah):
+
+  const res = await fetch("https://vip-reseller.co.id/api/game-feature", {
+    method: "POST",
+    body: new URLSearchParams(data)
+  });
+  const hasil = await res.json();
+
+  "data" adalah JSON pada tiap bagian di bawah.
+  Catatan: dokumentasi tidak menyebut format pengiriman. URLSearchParams
+  (form biasa) adalah asumsi. Kalau ditolak, cek bagian ini dulu.
+
+
+=====================================
+1. AMBIL DAFTAR PRODUK
+=====================================
+Gunanya: melihat produk, harga, dan statusnya.
+
+{
+  "key": "API_KEY",
+  "sign": "SIGN",
+  "type": "services",
+  "filter_game": "Mobile Legends",
+  "filter_status": "available"
+}
+
+filter_game   : boleh dikosongkan. Contoh: CapCut Pro
+filter_status : boleh dikosongkan. Isinya available atau empty
+
+Balasan:
+{
+  "result": true,
+  "data": [
+    {
+      "code": "ML14-S14",
+      "game": "Mobile Legends A",
+      "name": "14 Diamonds ( 13 + 1 Bonus )",
+      "price": { "basic": 3310, "premium": 3260, "special": 3235 },
+      "description": "14 Diamonds ( 13 + 1 Bonus )",
+      "server": "1",
+      "status": "empty"
+    }
+  ],
+  "message": "Daftar layanan berhasil didapatkan."
+}
+
+"code" inilah yang dipakai sebagai "service" saat memesan.
+
+
+=====================================
+2. CEK STOK SATU PRODUK
+=====================================
+
+{
+  "key": "API_KEY",
+  "sign": "SIGN",
+  "type": "service-stock",
+  "service": "KODE_PRODUK"
+}
+
+Balasannya berisi code, name, price, description, stock, server, status.
+
+
+=====================================
+3. CEK NICKNAME
+=====================================
+Gunanya: memastikan ID pembeli benar sebelum memesan.
+
+{
+  "key": "API_KEY",
+  "sign": "SIGN",
+  "type": "get-nickname",
+  "code": "KODE_GAME",
+  "target": "USER_ID",
+  "additional_target": "ZONE_ID"
+}
+
+"code" di sini kode GAME, bukan kode produk. Daftarnya:
+https://vip-reseller.co.id/api/nickname-game-code.txt
+
+Balasan:
+{ "result": true, "data": "Itacimo", "message": "Success." }
+
+Untuk cek region Mobile Legends ada tambahan:
+  "country": { "code": "ID", "name": "Indonesia" }
+
+
+=====================================
+4. PESAN (top up biasa)
+=====================================
+
+{
+  "key": "API_KEY",
+  "sign": "SIGN",
+  "type": "order",
+  "service": "KODE_PRODUK",
+  "data_no": "136216325",
+  "data_zone": "2685"
+}
+
+data_no   : ID tujuan (wajib)
+data_zone : zone/server, hanya kalau game-nya pakai
+Ada juga post_additional_data (opsional) untuk data tambahan.
+
+Balasan:
+{
+  "result": true,
+  "data": {
+    "trxid": "some1d",
+    "data": "136216325",
+    "zone": "2685",
+    "service": "Mobile Legends B - 1048 Diamonds",
+    "status": "waiting",
+    "note": "",
+    "balance": 100000,
+    "price": 195695
+  },
+  "message": "Pesanan berhasil, pesanan akan diproses."
+}
+
+Simpan "trxid" untuk cek status.
+
+
+=====================================
+5. PESAN JOKI
+=====================================
+
+{
+  "key": "API_KEY",
+  "sign": "SIGN",
+  "type": "order",
+  "service": "KODE_JOKI",
+  "data_no": "email atau username akun",
+  "data_zone": "password akun",
+  "additional_data": "Login|Nickname|Hero|Catatan",
+  "quantity": 3
+}
+
+Semua wajib diisi.
+additional_data : empat isian dipisah tanda |
+quantity        : Joki Paket maksimal 1, Joki Satuan minimal 3
+
+Password pembeli ikut terkirim. Jangan dicatat di log.
+
+
+=====================================
+6. CEK STATUS PESANAN
+=====================================
+
+Satu transaksi:
+{
+  "key": "API_KEY",
+  "sign": "SIGN",
+  "type": "status",
+  "trxid": "some1d"
+}
+
+Banyak transaksi sekaligus: hapus "trxid", pakai "limit".
+{
+  "key": "API_KEY",
+  "sign": "SIGN",
+  "type": "status",
+  "limit": 10
+}
+
+"data" pada balasan berbentuk daftar (array).
+
+Arti status:
+  waiting    = menunggu
+  processing = sedang diproses
+  success    = berhasil
+  error      = gagal, alasannya ada di "note"
+
+
+=====================================
+7. WEBHOOK
+=====================================
+Gunanya: VIPayment yang mengabari server kamu saat status berubah.
+
+Arahnya terbalik: mereka mengirim POST (JSON) ke URL callback milikmu.
+
+Header:
+  Content-Type: application/json
+  X-Client-Signature: md5(API ID + API KEY)
+
+Isi:
+{
+  "data": {
+    "trxid": "some1d",
+    "data": "136216325",
+    "zone": "2685",
+    "service": "Mobile Legends B - 1048 Diamonds",
+    "status": "success",
+    "note": "",
+    "price": 195695
+  }
+}
+
+Yang perlu dilakukan server kamu:
+  1. Cocokkan X-Client-Signature dengan sign milikmu
+  2. Whitelist IP 178.248.73.218
+  3. Update status pesanan berdasarkan trxid

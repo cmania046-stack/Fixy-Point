@@ -562,7 +562,7 @@ function lineMaker(parent, jdl, subjdl, lbls, lbl, data, judulX = "", judulY = "
 	parent.appendChild(wadah);
 }
 
-function grafikMaker(parent, jdl, subjdl, lbls, lbl, data) {
+function grafikMaker(parent, jdl, subjdl, lbls, lbl, data, arah="x") {
 	const wadah = document.createElement("div");
 	wadah.className = "container";
 	const judul = document.createElement("h3");
@@ -573,9 +573,10 @@ function grafikMaker(parent, jdl, subjdl, lbls, lbl, data) {
 	subjudul.textContent = subjdl;
 	const subparent = document.createElement("div");
 	subparent.className = "chart-wrap";
+	subparent.style.height = `${Math.max(300, data.length * 30)}px`;
 	const canvas = document.createElement("canvas");
 	subparent.appendChild(canvas);
-
+	
 	new Chart(canvas, {
 			type: "bar",
 			data: {
@@ -589,7 +590,7 @@ function grafikMaker(parent, jdl, subjdl, lbls, lbl, data) {
 				}]
 			},
 			options: {
-				indexAxis: "y",
+				indexAxis: arah,
 				responsive: true,
 				maintainAspectRatio: false,
 				plugins: {
